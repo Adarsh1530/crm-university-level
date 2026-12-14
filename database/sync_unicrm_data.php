@@ -107,10 +107,10 @@ function sync_institutional_data(PDO $pdo) {
         // 3. Company Profile
         $pdo->exec("
             UPDATE companies 
-            SET name = 'Core CRM - Customer Relationship Management Platform', 
-                email = 'contact@crm.internal', 
+            SET name = 'wisGrad CRM - Lead Management Platform', 
+                email = 'contact@wisgrad-crm.internal', 
                 phone = '+91 484 288 9000', 
-                website = 'https://crm-university-level.vercel.app', 
+                website = 'https://wisgrad-crm.vercel.app', 
                 address = 'Suite 400, Central Business Hub, Financial District' 
             WHERE id = 1
         ");
