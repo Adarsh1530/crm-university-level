@@ -98,14 +98,9 @@ include __DIR__ . '/../includes/header.php';
   <!-- Invoice Top Brand & Meta Header -->
   <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid var(--border-color); padding-bottom:1.5rem; margin-bottom:2rem; flex-wrap:wrap; gap:1.5rem;">
     <div>
-      <div style="display:flex; align-items:center; gap:0.6rem; margin-bottom:0.5rem;">
-        <div style="width:38px; height:38px; border-radius:10px; background:var(--primary); color:#fff; display:flex; align-items:center; justify-content:center; font-size:1.2rem;">
-          <i class="fa-solid fa-graduation-cap"></i>
-        </div>
-        <div>
-          <h2 style="font-size:1.3rem; font-weight:800; color:var(--text-heading); margin:0; line-height:1.1;">UniCRM Admissions Cloud</h2>
-          <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">Higher Education Consultancy Solutions</span>
-        </div>
+      <div style="display:flex; flex-direction:column; gap:0.35rem; margin-bottom:0.6rem;">
+        <img src="<?= base_url('assets/images/wisgrad-logo.png') ?>" alt="wisGrad" style="height:28px; width:auto; object-fit:contain; align-self:flex-start;">
+        <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">wisGrad CRM &bull; Customer Relationship Management</span>
       </div>
       <div style="font-size:0.8rem; color:var(--text-muted); line-height:1.5;">
         <?= htmlspecialchars($invoice['branch_name'] ?? 'Consultancy Hub') ?><br>
@@ -216,7 +211,7 @@ include __DIR__ . '/../includes/header.php';
   <div style="border-top:1px solid var(--border-color); padding-top:1rem; font-size:0.75rem; color:var(--text-muted); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
     <div>
       <strong>Payment Terms:</strong> <?= htmlspecialchars($invoice['payment_terms'] ?: 'Due upon receipt.') ?><br>
-      This is a computer-generated tax invoice issued by UniCRM Admissions Cloud.
+      This is a computer-generated tax invoice issued by wisGrad CRM.
     </div>
     <div style="text-align:right;">
       Authorized Signatory &bull; <strong>Nexus Global Admissions Directorate</strong>

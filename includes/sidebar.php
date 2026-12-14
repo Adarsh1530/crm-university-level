@@ -138,18 +138,16 @@ if (!function_exists('is_sub_active')) {
 $rawRoleLabel = $currentUser['role_label'] ?? 'Staff';
 $headerRoleBadge = $rawRoleLabel;
 ?>
-  <!-- Brand Header: Core CRM Platform -->
+  <!-- Brand Header: wisGrad CRM Platform -->
   <div class="sidebar-header" id="sidebar-brand-header">
-    <a href="<?= base_url('dashboard/index.php') ?>" class="brand-wrapper">
-      <div class="brand-icon" style="background:linear-gradient(135deg, #4f46e5, #7c3aed); color:#fff; display:flex; align-items:center; justify-content:center; border-radius:10px; width:40px; height:40px; box-shadow:0 3px 8px rgba(79,70,229,0.3);">
-        <i class="fa-solid fa-layer-group" style="font-size:1.15rem;"></i>
-      </div>
-      <div class="brand-text">
-        <div class="brand-title-row">
-          <h1 class="brand-title" style="letter-spacing:-0.02em; font-weight:800;">CRM</h1>
+    <a href="<?= base_url('dashboard/index.php') ?>" class="brand-wrapper" title="wisGrad CRM">
+      <img src="<?= base_url('assets/images/wisgrad-icon.png') ?>" alt="wisGrad" class="brand-logo-compact">
+      <div class="brand-text" style="gap:4px;">
+        <div class="brand-title-row" style="justify-content:space-between; width:100%;">
+          <img src="<?= base_url('assets/images/wisgrad-logo.png') ?>" alt="wisGrad" class="brand-logo-full">
           <span class="sidebar-role-badge sidebar-demo-badge" title="<?= htmlspecialchars($rawRoleLabel) ?>"><?= htmlspecialchars($headerRoleBadge) ?></span>
         </div>
-        <span class="brand-subtitle" style="font-size:0.68rem; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-light);">Customer Management</span>
+        <span class="brand-subtitle" style="font-size:0.64rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-muted);">CRM &bull; Customer Management</span>
       </div>
     </a>
   </div>

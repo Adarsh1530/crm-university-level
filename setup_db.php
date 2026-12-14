@@ -41,7 +41,8 @@ try {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Database Setup & Verification | UniCRM</title>
+  <title>Database Setup & Verification | wisGrad CRM</title>
+  <link rel="icon" type="image/png" href="assets/images/wisgrad-icon.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; color: #1e293b; margin: 0; padding: 40px 20px; }
@@ -65,7 +66,8 @@ try {
 </head>
 <body>
 <div class="container">
-  <h1>UniCRM Cloud Database Setup</h1>
+  <img src="assets/images/wisgrad-logo.png" alt="wisGrad" style="height:30px; width:auto; object-fit:contain; margin-bottom:12px;">
+  <h1>wisGrad Cloud Database Setup</h1>
   
   <?php if ($message): ?>
     <div class="alert alert-<?= $status ?>"><?= htmlspecialchars($message) ?></div>

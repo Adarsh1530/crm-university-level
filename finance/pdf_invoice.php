@@ -44,7 +44,8 @@ $payments = $pmtStmt->fetchAll();
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Invoice - <?= htmlspecialchars($invoice['invoice_number']) ?></title>
+  <title>Invoice - <?= htmlspecialchars($invoice['invoice_number']) ?> | wisGrad CRM</title>
+  <link rel="icon" type="image/png" href="<?= base_url('assets/images/wisgrad-icon.png') ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -169,9 +170,9 @@ $payments = $pmtStmt->fetchAll();
 <div class="invoice-card">
   <div class="invoice-header">
     <div>
-      <h1 class="brand-title">UniCRM Admissions Cloud</h1>
+      <img src="<?= base_url('assets/images/wisgrad-logo.png') ?>" alt="wisGrad" style="height:30px; width:auto; object-fit:contain; display:block; margin-bottom:6px;">
       <div style="font-size:0.8rem; color:#64748b; margin-top:4px; line-height:1.5;">
-        Higher Education Consultancy Services<br>
+        wisGrad CRM Operations<br>
         <?= htmlspecialchars($invoice['branch_name'] ?? 'Consultancy Hub') ?><br>
         GSTIN: 32AABCE1234F1Z8
       </div>

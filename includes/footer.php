@@ -2,11 +2,12 @@
 
     <!-- App Global Footer -->
     <footer id="app-footer">
-      <div class="footer-left">
-        <strong>CRM</strong> &bull; Customer Relationship Management Platform
+      <div class="footer-left" style="display:flex; align-items:center; gap:0.5rem;">
+        <img src="<?= base_url('assets/images/wisgrad-logo.png') ?>" alt="wisGrad" style="height:16px; width:auto; object-fit:contain;">
+        <span>&bull; Customer Relationship Management Platform</span>
       </div>
       <div class="footer-right">
-        <span>&copy; <?= date('Y') ?> CRM. Core Operations, Regional Segmentation & Lead Routing System.</span>
+        <span>&copy; <?= date('Y') ?> wisGrad CRM. Core Operations, Regional Segmentation & Lead Routing System.</span>
       </div>
     </footer>
 

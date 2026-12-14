@@ -104,7 +104,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign In | CRM - Customer Relationship Management</title>
+  <title>Sign In | wisGrad CRM - Customer Relationship Management</title>
+  <link rel="icon" type="image/png" href="<?= base_url('assets/images/wisgrad-icon.png') ?>">
+  <link rel="shortcut icon" href="<?= base_url('favicon.ico') ?>">
   
   <!-- Google Fonts: Instrument Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -293,6 +295,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       color: #5955D1;
     }
 
+    .mobile-login-logo {
+      display: none;
+      margin-bottom: 1.25rem;
+    }
+
     @media (max-width: 860px) {
       .login-container {
         grid-template-columns: 1fr;
@@ -300,6 +307,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       }
       .login-banner {
         display: none;
+      }
+      .mobile-login-logo {
+        display: block;
       }
       .login-form-pane {
         padding: 2.25rem 1.75rem;
@@ -311,16 +321,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
 <div class="login-container">
   
-  <!-- Left Side: CRM Operations Branding -->
+  <!-- Left Side: wisGrad CRM Operations Branding -->
   <div class="login-banner">
-    <div class="banner-brand">
-      <div class="banner-icon">
-        <i class="fa-solid fa-users-gear"></i>
+    <div class="banner-brand" style="flex-direction:column; align-items:flex-start; gap:0.65rem;">
+      <div style="background:#ffffff; padding:0.7rem 1.15rem; border-radius:12px; box-shadow:0 8px 20px rgba(0,0,0,0.18); display:inline-flex; align-items:center;">
+        <img src="<?= base_url('assets/images/wisgrad-logo.png') ?>" alt="wisGrad" style="height:30px; width:auto; object-fit:contain; display:block;">
       </div>
-      <div>
-        <h2>CRM</h2>
-        <span>Operations Cloud</span>
-      </div>
+      <span>CRM Operations Cloud</span>
     </div>
 
     <div class="banner-content">
@@ -346,9 +353,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
   <!-- Right Side: Sign In Form & Demo Buttons -->
   <div class="login-form-pane">
+    <div class="mobile-login-logo">
+      <img src="<?= base_url('assets/images/wisgrad-logo.png') ?>" alt="wisGrad" style="height:28px; width:auto; object-fit:contain;">
+    </div>
     <div class="login-header">
       <h2>Welcome Back</h2>
-      <p>Enter your CRM account credentials to access your dashboard.</p>
+      <p>Enter your wisGrad CRM account credentials to access your dashboard.</p>
     </div>
 
     <?php if (!empty($error)): ?>

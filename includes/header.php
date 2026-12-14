@@ -36,7 +36,9 @@ try {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><?= htmlspecialchars($pageTitle) ?> | CRM - Customer Relationship Management</title>
+  <title><?= htmlspecialchars($pageTitle) ?> | wisGrad CRM - Customer Relationship Management</title>
+  <link rel="icon" type="image/png" href="<?= base_url('assets/images/wisgrad-icon.png') ?>">
+  <link rel="shortcut icon" href="<?= base_url('favicon.ico') ?>">
   
   <!-- Google Fonts: Instrument Sans & Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -67,6 +69,9 @@ try {
         <button type="button" class="sidebar-toggle-btn" id="sidebar-toggle" title="Toggle Sidebar">
           <i class="fa-solid fa-bars-staggered"></i>
         </button>
+        <a href="<?= base_url('dashboard/index.php') ?>" class="mobile-nav-brand" title="wisGrad CRM">
+          <img src="<?= base_url('assets/images/wisgrad-logo.png') ?>" alt="wisGrad" style="height:22px; width:auto; object-fit:contain;">
+        </a>
         <!-- Global Fast Search Bar (Supports Region Numbers like REG-01, Record #, Phone) -->
         <form action="<?= base_url('leads/index.php') ?>" method="GET" style="max-width:340px; width:100%; position:relative;" class="d-none d-md-block">
           <input type="text" name="search" placeholder="Search by region (e.g. REG-01), customer ID, phone..." style="width:100%; height:36px; border-radius:20px; border:1px solid var(--border-color); padding:0 12px 0 34px; font-size:0.8rem; background:var(--bg-subtle); outline:none; transition:border-color 0.2s;" onfocus="this.style.borderColor='var(--primary)'; this.style.background='#fff';" onblur="this.style.borderColor='var(--border-color)'; this.style.background='var(--bg-subtle)';">

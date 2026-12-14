@@ -247,6 +247,39 @@ a:hover {
   flex-shrink: 0;
 }
 
+.brand-logo-full {
+  height: 22px;
+  width: auto;
+  max-width: 128px;
+  object-fit: contain;
+  display: block;
+}
+
+.brand-logo-compact {
+  display: none;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+#app-layout.sidebar-collapsed .brand-logo-compact {
+  display: block !important;
+  margin: 0 auto;
+}
+
+.mobile-nav-brand {
+  display: none;
+  align-items: center;
+  text-decoration: none;
+}
+
+@media (max-width: 1024px) {
+  .mobile-nav-brand {
+    display: inline-flex;
+  }
+}
+
 .brand-text {
   display: flex;
   flex-direction: column;
