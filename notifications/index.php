@@ -48,7 +48,7 @@ include __DIR__ . '/../includes/header.php';
   <div>
     <h1 style="font-size:1.5rem; font-weight:700; color:var(--text-heading); margin:0 0 0.35rem 0;">Notifications Center</h1>
     <p style="font-size:0.875rem; color:var(--text-muted); margin:0;">
-      Actionable admission alerts, follow-up reminders, and new lead assignments with Attended / Not Attended tracking.
+      Lead assignment alerts, follow-up reminders, and call notifications with Attended / Not Attended tracking.
     </p>
   </div>
   <div>

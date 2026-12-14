@@ -93,9 +93,9 @@ include __DIR__ . '/../includes/header.php';
 
 <div class="page-header" style="margin-bottom:1.5rem;">
   <div>
-    <h1 style="font-size:1.5rem; font-weight:700; color:var(--text-heading); margin:0 0 0.35rem 0;">Complete Follow-up Consultation</h1>
+    <h1 style="font-size:1.5rem; font-weight:700; color:var(--text-heading); margin:0 0 0.35rem 0;">Complete Lead Follow-up</h1>
     <p style="font-size:0.875rem; color:var(--text-muted); margin:0;">
-      Candidate: <strong><?= htmlspecialchars($targetName) ?></strong> (<?= htmlspecialchars($followup['lead_code']) ?>)
+      Lead: <strong><?= htmlspecialchars($targetName) ?></strong> (<?= htmlspecialchars($followup['lead_code']) ?>)
     </p>
   </div>
 </div>
@@ -112,8 +112,8 @@ include __DIR__ . '/../includes/header.php';
     </div>
 
     <div class="form-group" style="margin-bottom:1.25rem;">
-      <label class="form-label" style="font-weight:700;">Consultation Outcome & Student Feedback <span style="color:red;">*</span></label>
-      <textarea name="outcome_notes" class="form-control" rows="4" placeholder="Detail student reaction, university course discussed, documents requested, readiness to apply..." required autofocus></textarea>
+      <label class="form-label" style="font-weight:700;">Follow-up Outcome & Lead Notes <span style="color:red;">*</span></label>
+      <textarea name="outcome_notes" class="form-control" rows="4" placeholder="Detail lead response, interest level, contact verification notes, and next action plan..." required autofocus></textarea>
     </div>
 
     <div class="form-group" style="margin-bottom:1.5rem;">
@@ -125,7 +125,7 @@ include __DIR__ . '/../includes/header.php';
     <div style="display:flex; justify-content:flex-end; gap:0.75rem; border-top:1px solid var(--border-color); padding-top:1.25rem;">
       <a href="<?= base_url('followups/index.php') ?>" class="btn btn-secondary">Cancel</a>
       <button type="submit" class="btn btn-primary">
-        <i class="fa-solid fa-check"></i> Mark Consultation Completed
+        <i class="fa-solid fa-check"></i> Mark Follow-up Completed
       </button>
     </div>
   </form>

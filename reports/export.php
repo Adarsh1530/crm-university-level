@@ -1,7 +1,6 @@
 <?php
 /**
- * CSV Export Controller for CRM Reports
- * Enterprise University Admissions & Enrollment Management System (UniCRM)
+ * CSV Export Controller - 100% Lead-Only CRM Reports
  */
 
 require_once __DIR__ . '/../config/database.php';
@@ -16,39 +15,19 @@ if (!can('reports', 'export')) {
     redirect('reports/index.php');
 }
 
-$filename = "unicrm_{$type}_report_" . date('Ymd_His') . ".csv";
+$filename = "wisgrad_crm_{$type}_report_" . date('Ymd_His') . ".csv";
 
 header('Content-Type: text/csv; charset=utf-8');
 header('Content-Disposition: attachment; filename="' . $filename . '"');
 
 $output = fopen('php://output', 'w');
 
-if ($type === 'students' || $type === 'leads') {
-    fputcsv($output, ['Lead Code', 'Full Name', 'Email', 'Mobile', 'Preferred Country', 'Course', 'Intake Term', 'Intake Year', 'Prospectivity', 'Source', 'Counselor', 'Branch', 'Is Customer', 'Created Date']);
+if ($type === 'followups') {
+    fputcsv($output, ['ID', 'Lead Name', 'Mobile', 'Region', 'Follow-up Date', 'Time', 'Channel', 'Title / Outcome', 'Notes', 'Next Date', 'Counselor']);
 
     $stmt = $pdo->query("
-        SELECT l.lead_code, l.full_name, l.email, l.phone,
-               l.preferred_country, l.preferred_course, l.intake_term, l.intake_year,
-               COALESCE(l.prospectivity, l.priority, 'Warm') as prospect,
-               l.source, u.name AS counselor_name, b.name AS branch_name,
-               CASE WHEN l.is_customer = 1 THEN 'Yes' ELSE 'No' END as customer_status,
-               l.created_at
-        FROM leads l
-        LEFT JOIN users u ON l.assigned_counselor_id = u.id
-        LEFT JOIN branches b ON l.branch_id = b.id
-        WHERE l.is_archived = 0
-        ORDER BY l.id DESC
-    ");
-    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-        fputcsv($output, array_values($row));
-    }
-
-} elseif ($type === 'followups') {
-    fputcsv($output, ['ID', 'Candidate Name', 'Mobile', 'Follow-up Date', 'Time', 'Channel', 'Title / Outcome', 'Notes', 'Next Date', 'Counselor']);
-
-    $stmt = $pdo->query("
-        SELECT f.id, 
-               l.full_name AS candidate_name, l.phone,
+        SELECT f.id,
+               l.full_name AS lead_name, l.phone, l.region_number,
                f.followup_date, f.followup_time, f.interaction_type,
                it.title as interaction_title,
                f.notes, f.next_followup_date, u.name AS counselor_name
@@ -57,6 +36,24 @@ if ($type === 'students' || $type === 'leads') {
         LEFT JOIN interaction_titles it ON f.interaction_title_id = it.id
         LEFT JOIN users u ON f.counselor_id = u.id
         ORDER BY f.followup_date DESC
+    ");
+    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        fputcsv($output, array_values($row));
+    }
+} else {
+    fputcsv($output, ['Lead Code', 'Full Name', 'Business Name', 'Email', 'Mobile', 'Phone Verified', 'Region Number', 'Main Region', 'Zone Type', 'Prospectivity', 'Active Status', 'Source', 'Counselor', 'Created Date']);
+
+    $stmt = $pdo->query("
+        SELECT l.lead_code, l.full_name, l.business_name, l.email, l.phone,
+               CASE WHEN l.is_phone_verified = 1 THEN 'Verified' ELSE 'Pending' END as phone_verified,
+               l.region_number, l.main_region, l.zone_type,
+               COALESCE(l.prospectivity, 'Warm') as prospect,
+               COALESCE(l.active_status, 'New Lead') as active_status,
+               l.source, u.name AS counselor_name, l.created_at
+        FROM leads l
+        LEFT JOIN users u ON l.assigned_counselor_id = u.id
+        WHERE l.is_archived = 0
+        ORDER BY l.id DESC
     ");
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
         fputcsv($output, array_values($row));

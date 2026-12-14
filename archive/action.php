@@ -21,37 +21,23 @@ if ($id <= 0) {
     redirect('archive/index.php');
 }
 
-if ($action === 'archive') {
+if ($action === 'archive' || $action === 'archive_lead') {
     require_permission('archive', 'archive');
     if ($type === 'lead') {
         $stmt = $pdo->prepare("UPDATE leads SET is_archived = 1, archived_at = NOW(), archived_reason = ? WHERE id = ?");
-        $stmt->execute([$reason ?: 'Archived by admissions office', $id]);
+        $stmt->execute([$reason ?: 'Archived from lead directory', $id]);
         log_activity($currentUser['id'], $id, 'Lead Archived', "Archived lead ID {$id}. Reason: {$reason}");
-        set_flash('info', 'Student record moved to Archive repository.');
+        set_flash('info', 'Lead record moved to Archive repository.');
         redirect('leads/index.php');
     }
 } elseif ($action === 'restore') {
     require_permission('archive', 'restore');
     if ($type === 'lead') {
-        $leadCheck = $pdo->query("SELECT is_customer FROM leads WHERE id = {$id}")->fetch();
-        $isCust = !empty($leadCheck['is_customer']);
-
         $stmt = $pdo->prepare("UPDATE leads SET is_archived = 0, archived_at = NULL, archived_reason = NULL WHERE id = ?");
         $stmt->execute([$id]);
-        log_activity($currentUser['id'], $id, 'Lead Restored', "Unzipped/restored student ID {$id} back to active pool.");
-
-        if ($isCust) {
-            set_flash('success', 'Student client unzipped and restored to Enrolled Customers directory.');
-            redirect('customers/index.php');
-        } else {
-            set_flash('success', 'Student lead unzipped and restored to Active Leads pool.');
-            redirect('leads/index.php');
-        }
-    } elseif ($type === 'college_data') {
-        $stmt = $pdo->prepare("UPDATE college_data SET is_archived = 0 WHERE id = ?");
-        $stmt->execute([$id]);
-        set_flash('success', 'College candidate record unzipped and restored to College Data pool.');
-        redirect('data/college_data.php');
+        log_activity($currentUser['id'], $id, 'Lead Restored', "Restored lead ID {$id} back to active leads directory.");
+        set_flash('success', 'Lead restored to Active Leads directory.');
+        redirect('leads/index.php');
     }
 } elseif ($action === 'delete_permanent') {
     require_permission('archive', 'delete');
@@ -76,21 +62,9 @@ if ($action === 'archive') {
 
                 // Delete child relations
                 $pdo->prepare("DELETE FROM followups WHERE lead_id = ?")->execute([$id]);
+                $pdo->prepare("DELETE FROM call_logs WHERE lead_id = ?")->execute([$id]);
                 $pdo->prepare("DELETE FROM lead_stage_history WHERE lead_id = ?")->execute([$id]);
-                $pdo->prepare("DELETE FROM student_documents WHERE lead_id = ?")->execute([$id]);
-                $pdo->prepare("DELETE FROM invoice_items WHERE invoice_id IN (SELECT id FROM invoices WHERE lead_id = ?)")->execute([$id]);
-                $pdo->prepare("DELETE FROM payments WHERE lead_id = ?")->execute([$id]);
-                $pdo->prepare("DELETE FROM invoices WHERE lead_id = ?")->execute([$id]);
                 $pdo->prepare("DELETE FROM leads WHERE id = ?")->execute([$id]);
-            }
-        } elseif ($type === 'college_data') {
-            $fStmt = $pdo->prepare("SELECT id, student_name, phone FROM college_data WHERE id = ?");
-            $fStmt->execute([$id]);
-            $cd = $fStmt->fetch();
-
-            if ($cd) {
-                log_permanent_deletion('College Data', $cd['id'], $cd['student_name'] . ' (' . $cd['phone'] . ')', $justification);
-                $pdo->prepare("DELETE FROM college_data WHERE id = ?")->execute([$id]);
             }
         }
 

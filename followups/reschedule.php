@@ -92,7 +92,7 @@ include __DIR__ . '/../includes/header.php';
 
     <div class="form-group" style="margin-bottom:1.5rem;">
       <label class="form-label" style="font-weight:700;">Reason for Rescheduling <span style="color:red;">*</span></label>
-      <textarea name="reason" class="form-control" rows="3" placeholder="e.g. Student requested callback after semester exams; busy at work..." required></textarea>
+      <textarea name="reason" class="form-control" rows="3" placeholder="e.g. Lead requested callback tomorrow afternoon..." required></textarea>
     </div>
 
     <div style="display:flex; justify-content:flex-end; gap:0.75rem; border-top:1px solid var(--border-color); padding-top:1.25rem;">

@@ -64,7 +64,7 @@ $sql = "
     SELECT b.*, u.name as manager_name,
            (SELECT COUNT(*) FROM users WHERE branch_id = b.id AND status = 'Active') as staff_count,
            (SELECT COUNT(*) FROM leads WHERE branch_id = b.id AND is_archived = 0) as active_leads_count,
-           (SELECT COALESCE(SUM(invoiced_total), 0) FROM leads WHERE branch_id = b.id AND is_customer = 1 AND is_archived = 0) as branch_revenue
+           (SELECT COUNT(*) FROM leads WHERE branch_id = b.id AND is_phone_verified = 1 AND is_archived = 0) as verified_leads_count
     FROM branches b
     LEFT JOIN users u ON b.manager_id = u.id
     ORDER BY b.id ASC
@@ -135,7 +135,7 @@ include __DIR__ . '/../includes/header.php';
 
       <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border-color); padding-top:0.75rem; font-size:0.8rem;">
         <span style="font-weight:700; color:var(--text-heading);">
-          Revenue: <span style="color:#15803d;"><?= format_currency($b['branch_revenue']) ?></span>
+          Verified Phones: <span style="color:#15803d;"><?= (int)($b['verified_leads_count'] ?? 0) ?></span>
         </span>
         <?php if (is_super_admin()): ?>
           <button type="button" class="btn btn-outline btn-sm" style="font-size:0.75rem;" onclick="editBranch(<?= htmlspecialchars(json_encode($b)) ?>)">
@@ -165,7 +165,7 @@ include __DIR__ . '/../includes/header.php';
         <div style="display:grid; grid-template-columns:2fr 1fr; gap:0.75rem; margin-bottom:1rem;">
           <div class="form-group">
             <label class="form-label">Branch Name <span style="color:red;">*</span></label>
-            <input type="text" name="name" id="branch_name" class="form-control" placeholder="e.g. Kochi Admissions Hub" required>
+            <input type="text" name="name" id="branch_name" class="form-control" placeholder="e.g. Central Zone Hub" required>
           </div>
           <div class="form-group">
             <label class="form-label">Code <span style="color:red;">*</span></label>

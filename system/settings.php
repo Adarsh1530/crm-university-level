@@ -12,7 +12,7 @@ require_login();
 require_permission('settings', 'view');
 
 $currentUser = current_user();
-$pageTitle = 'Interaction Rules & Intake Cycles';
+$pageTitle = 'Lead Governance & Interaction Rules';
 $activePage = 'system_settings';
 
 // Handle Add / Edit Interaction Title
@@ -53,7 +53,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && is_super_admin()) {
 }
 
 $titles = $pdo->query("SELECT * FROM interaction_titles ORDER BY sort_order ASC, id ASC")->fetchAll();
-$intakes = $pdo->query("SELECT * FROM intake_cycles ORDER BY sort_order ASC, year ASC")->fetchAll();
 
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -74,7 +73,7 @@ include __DIR__ . '/../includes/header.php';
   </div>
 </div>
 
-<div style="display:grid; grid-template-columns:2fr 1fr; gap:1.5rem; align-items:start;">
+<div style="display:grid; grid-template-columns:1fr; gap:1.5rem; align-items:start;">
   <!-- Interaction Titles Table -->
   <div class="card" style="padding:1.5rem;">
     <h3 style="font-size:1.1rem; font-weight:700; color:var(--text-heading); margin:0 0 1rem 0;">
@@ -119,43 +118,6 @@ include __DIR__ . '/../includes/header.php';
     </div>
   </div>
 
-  <!-- Intake Cycles Table -->
-  <div class="card" style="padding:1.5rem;">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
-      <h3 style="font-size:1.05rem; font-weight:700; color:var(--text-heading); margin:0;">
-        <i class="fa-solid fa-calendar-days" style="color:var(--primary); margin-right:6px;"></i> Intake Cycles
-      </h3>
-    </div>
-
-    <div style="display:flex; flex-direction:column; gap:0.5rem; margin-bottom:1.5rem;">
-      <?php foreach ($intakes as $in): ?>
-        <div style="display:flex; justify-content:space-between; align-items:center; padding:0.6rem 0.85rem; background:var(--bg-subtle); border-radius:6px; font-size:0.85rem;">
-          <strong><?= htmlspecialchars($in['name']) ?></strong>
-          <span class="badge badge-secondary" style="font-size:0.72rem;"><?= htmlspecialchars($in['status']) ?></span>
-        </div>
-      <?php endforeach; ?>
-    </div>
-
-    <?php if (is_super_admin()): ?>
-      <form method="POST" action="<?= base_url('system/settings.php') ?>" style="border-top:1px solid var(--border-color); padding-top:1rem;">
-        <?= csrf_field() ?>
-        <input type="hidden" name="form_type" value="intake">
-        <label class="form-label" style="font-size:0.8rem; font-weight:700;">Add Intake Cycle</label>
-        <div class="form-group" style="margin-bottom:0.75rem;">
-          <input type="text" name="intake_name" class="form-control" placeholder="e.g. September 2027" required>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; margin-bottom:0.75rem;">
-          <input type="number" name="intake_year" class="form-control" value="2027" required>
-          <select name="intake_term" class="form-control">
-            <option value="September">September</option>
-            <option value="January">January</option>
-            <option value="May">May</option>
-          </select>
-        </div>
-        <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;">Add Intake</button>
-      </form>
-    <?php endif; ?>
-  </div>
 </div>
 
 <!-- Add / Edit Interaction Title Modal -->
@@ -176,7 +138,7 @@ include __DIR__ . '/../includes/header.php';
       <div class="modal-body" style="padding:1.5rem;">
         <div class="form-group" style="margin-bottom:1.25rem;">
           <label class="form-label">Interaction Title Name <span style="color:red;">*</span></label>
-          <input type="text" name="title" id="rule_title" class="form-control" placeholder="e.g. Visa Filing" required>
+          <input type="text" name="title" id="rule_title" class="form-control" placeholder="e.g. Initial Follow-Up Call" required>
         </div>
 
         <div class="form-group" style="margin-bottom:1.25rem;">

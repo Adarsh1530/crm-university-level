@@ -220,99 +220,69 @@ function get_crm_modules() {
     return [
         'dashboard' => [
             'key' => 'dashboard',
-            'label' => 'Main Dashboard',
+            'label' => 'CRM Operations Cockpit',
             'icon' => 'fa-table-columns',
-            'desc' => 'Executive KPI statistics, branch analytics, intake performance, and live operational updates'
-        ],
-        'college_data' => [
-            'key' => 'college_data',
-            'label' => 'College Data Pool',
-            'icon' => 'fa-database',
-            'desc' => 'Raw college student data repository with Excel/CSV bulk import and 1-click lead conversion'
+            'desc' => 'Lead KPIs, regional zone segmentation, 4-stage follow-up counters, and call data overview'
         ],
         'web_leads' => [
             'key' => 'web_leads',
-            'label' => 'Website & Social Leads',
-            'icon' => 'fa-globe',
-            'desc' => 'Digital lead staging queue with branch routing and counselor assignment'
+            'label' => 'Social Media Leads',
+            'icon' => 'fa-hashtag',
+            'desc' => 'Inbound lead staging from Meta Ads, Instagram, Google Ads, and TikTok Ads with region routing'
         ],
         'leads' => [
             'key' => 'leads',
-            'label' => 'Active Leads',
-            'icon' => 'fa-user-graduate',
-            'desc' => 'Active qualified student leads with canonical phone deduplication and 6-stage tracking'
-        ],
-        'customers' => [
-            'key' => 'customers',
-            'label' => 'Customers',
-            'icon' => 'fa-certificate',
-            'desc' => 'Formal student customers confirmed upon service invoice generation'
-        ],
-        'admissions' => [
-            'key' => 'admissions',
-            'label' => 'Admission Pipeline',
-            'icon' => 'fa-diagram-project',
-            'desc' => 'Visual 6-stage university admission pipeline (Enquiry, Customer, Application, Offer, Fees, Enrolled)'
+            'label' => 'Leads Directory',
+            'icon' => 'fa-users-line',
+            'desc' => 'Full lead pipeline with phone cross-checking, business completeness, regional search, and counselor escalation'
         ],
         'tasks' => [
             'key' => 'tasks',
-            'label' => 'My Tasks',
+            'label' => 'Tasks & 4-Stage Follow-ups',
             'icon' => 'fa-list-check',
-            'desc' => 'Operational queues: Scheduled Follow-ups, Pending Follow-ups, Today Leads, and Pending Leads'
+            'desc' => 'New / First Follow-up, Scheduled Follow-ups, Pending Backlog, and Long-Cycle Lead Queues'
         ],
-        'invoices' => [
-            'key' => 'invoices',
-            'label' => 'Finance & Invoices',
-            'icon' => 'fa-file-invoice-dollar',
-            'desc' => 'Multi-line consultancy invoices, split installments, balances, and downloadable PDFs'
-        ],
-        'documents' => [
-            'key' => 'documents',
-            'label' => 'Document Repository',
-            'icon' => 'fa-folder-open',
-            'desc' => 'Institutional guidelines repository and 4-tier student academic dossiers'
-        ],
-        'branches' => [
-            'key' => 'branches',
-            'label' => 'Branch Network',
-            'icon' => 'fa-building-columns',
-            'desc' => '9 domestic and international consultancy branch hubs and branch manager administration'
+        'followups' => [
+            'key' => 'followups',
+            'label' => 'Call Data Center',
+            'icon' => 'fa-phone-volume',
+            'desc' => 'Centralized inbound and outbound call logging, connection outcomes, and lead call timelines'
         ],
         'staff' => [
             'key' => 'staff',
-            'label' => 'Staff Management',
+            'label' => 'Team & Roles',
             'icon' => 'fa-users',
-            'desc' => 'Branch managers, senior counselors, account access, and credentials'
+            'desc' => 'Multi-role user administration for Super Admin, Team Leaders, Counselors / Advisors, and Operations'
         ],
         'roles' => [
             'key' => 'roles',
             'label' => 'Roles & Permissions',
             'icon' => 'fa-shield-halved',
-            'desc' => 'Granular permission matrix across viewing, adding, editing, deleting, assigning, and exporting'
+            'desc' => 'Role-based access controls across lead workflows, follow-ups, and reporting'
         ],
         'reports' => [
             'key' => 'reports',
-            'label' => 'Reports & Analytics',
+            'label' => 'Lead Analytics',
             'icon' => 'fa-chart-pie',
-            'desc' => 'Branch conversion performance, counselor caseload ratings, and financial revenue yields'
+            'desc' => 'Lead source yields, regional zone density, verification rates, and counselor caseload analytics'
         ],
         'archive' => [
             'key' => 'archive',
-            'label' => 'Archive Management',
+            'label' => 'Archived Leads',
             'icon' => 'fa-box-archive',
-            'desc' => 'Soft-archived college data, leads, customers, and two-step permanent deletion audit log'
+            'desc' => 'Soft-archived lead repository and permanent deletion audit log'
         ],
         'notifications' => [
             'key' => 'notifications',
             'label' => 'Notifications',
             'icon' => 'fa-bell',
-            'desc' => 'Attended / Not Attended actionable alerts and task reminders'
+            'desc' => 'Lead assignment alerts and follow-up schedule reminders'
         ],
         'settings' => [
             'key' => 'settings',
             'label' => 'System Governance',
             'icon' => 'fa-gear',
-            'desc' => 'Interaction titles, max duration constraints, intake cycles, and immutable activity logs'
+            'desc' => 'Interaction milestones, follow-up rules, and activity audit logs'
         ]
     ];
 }
@@ -482,25 +452,16 @@ function is_url_permitted_for_user($url, $user = null) {
     $path = parse_url($url, PHP_URL_PATH) ?? $url;
     $path = str_replace('\\', '/', strtolower($path));
 
-    // Module URL patterns mapping
+    // Module URL patterns mapping (100% Lead-Only CRM)
     $moduleMap = [
         'organization/roles'       => 'roles',
         'organization/users'       => 'staff',
         'system/settings'          => 'settings',
-        'finance/invoices'         => 'invoices',
-        'finance/create_invoice'   => 'invoices',
-        'finance/balances'         => 'invoices',
-        'finance/payments'         => 'payments',
         'data/web_leads'           => 'web_leads',
-        'data/college_data'        => 'college_data',
-        'data/import_college_data' => 'college_data',
         'archive'                  => 'archive',
         'reports'                  => 'reports',
-        'documents'                => 'documents',
         'tasks'                    => 'tasks',
         'followups'                => 'followups',
-        'admissions'               => 'admissions',
-        'customers'                => 'customers',
         'leads'                    => 'leads',
         'dashboard'                => 'dashboard',
         'notifications'            => 'notifications'

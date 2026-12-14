@@ -54,12 +54,22 @@ try {
         $priorityMap = ['Hot' => 'High', 'Warm' => 'Moderate', 'Cold' => 'Low', 'High' => 'High', 'Moderate' => 'Moderate', 'Low' => 'Low'];
         $priorityVal = $priorityMap[$prospectivity] ?? 'Moderate';
 
-        $stmt = $pdo->prepare("
-            UPDATE leads 
-            SET active_status = ?, prospectivity = ?, priority = ?, is_long_cycle = ?, updated_at = NOW() 
-            WHERE id = ?
-        ");
-        $stmt->execute([$activeStatus, $prospectivity, $priorityVal, $isLongCycle, $leadId]);
+        $zoneType = trim($_POST['zone_type'] ?? '');
+        if (!in_array($zoneType, ['Center', 'Sub-area', 'Outer Zone'])) {
+            $stmt = $pdo->prepare("
+                UPDATE leads 
+                SET active_status = ?, prospectivity = ?, priority = ?, is_long_cycle = ?, updated_at = NOW() 
+                WHERE id = ?
+            ");
+            $stmt->execute([$activeStatus, $prospectivity, $priorityVal, $isLongCycle, $leadId]);
+        } else {
+            $stmt = $pdo->prepare("
+                UPDATE leads 
+                SET active_status = ?, prospectivity = ?, priority = ?, zone_type = ?, is_long_cycle = ?, updated_at = NOW() 
+                WHERE id = ?
+            ");
+            $stmt->execute([$activeStatus, $prospectivity, $priorityVal, $zoneType, $isLongCycle, $leadId]);
+        }
 
         // If optional call log is submitted simultaneously
         if (!empty($_POST['log_call_now'])) {
@@ -207,24 +217,6 @@ try {
         }
 
         set_flash('success', "Prospectivity successfully updated to <strong>{$val}</strong>.");
-        redirect($returnUrl);
-
-    } elseif ($field === 'intake') {
-        $term = trim($_POST['intake_term'] ?? 'September');
-        $year = (int)($_POST['intake_year'] ?? date('Y'));
-
-        $stmt = $pdo->prepare("UPDATE leads SET intake_term = ?, intake_year = ?, updated_at = NOW() WHERE id = ?");
-        $stmt->execute([$term, $year, $leadId]);
-
-        log_activity($currentUser['id'], $leadId, 'Intake Updated', "Changed target intake to {$term} {$year}.");
-
-        if ($isAjax) {
-            header('Content-Type: application/json');
-            echo json_encode(['success' => true, 'field' => 'intake', 'term' => $term, 'year' => $year]);
-            exit;
-        }
-
-        set_flash('success', "Target InTake successfully updated to <strong>{$term} {$year}</strong>.");
         redirect($returnUrl);
 
     } else {

@@ -25,13 +25,13 @@ $returnUrl = $_POST['return_url'] ?? base_url("leads/view.php?id={$leadId}");
 $currentUser = current_user();
 
 if ($leadId <= 0) {
-    set_flash('danger', 'Invalid student lead record.');
+    set_flash('danger', 'Invalid lead record.');
     redirect('leads/index.php');
 }
 
 // Scoping & Ownership Validation
 if (!can_access_lead($leadId)) {
-    set_flash('danger', 'Access Denied: You cannot log follow-ups on student records outside your assigned caseload.');
+    set_flash('danger', 'Access Denied: You cannot log follow-ups on lead records outside your assigned caseload.');
     redirect('leads/index.php');
 }
 
@@ -154,13 +154,11 @@ try {
         $updLeadStmt->execute([$leadId]);
     }
 
-    // 4b. Optional Admission Stage Update
-    $newStage = trim($_POST['new_stage'] ?? '');
-    $validStages = ['ENQUIRY', 'CUSTOMER', 'APPLICATION', 'OFFER RECEIVED', 'TUITION FEES PAID', 'ENROLLED'];
-    if (!empty($newStage) && in_array($newStage, $validStages, true) && $newStage !== $lead['stage']) {
-        $pdo->prepare("UPDATE leads SET stage = ? WHERE id = ?")->execute([$newStage, $leadId]);
-        $pdo->prepare("INSERT INTO lead_stage_history (lead_id, from_stage, to_stage, changed_by, notes) VALUES (?, ?, ?, ?, ?)")
-            ->execute([$leadId, $lead['stage'] ?? 'ENQUIRY', $newStage, $currentUser['id'], "Advanced during follow-up call: {$notes}"]);
+    // 4b. Optional Active Lead Status Update
+    $newStatus = trim($_POST['new_active_status'] ?? '');
+    $validLeadStatuses = ['New Lead', 'Call In Progress', 'Contacted', 'Follow-up Scheduled', 'Prospect Qualified', 'Escalated to Counselor', 'Converted', 'Disqualified'];
+    if (!empty($newStatus) && in_array($newStatus, $validLeadStatuses, true)) {
+        $pdo->prepare("UPDATE leads SET active_status = ?, updated_at = NOW() WHERE id = ?")->execute([$newStatus, $leadId]);
     }
 
     // 5. If title is 'Need to Archive', soft archive the lead
@@ -182,7 +180,7 @@ try {
     );
 
     $pdo->commit();
-    set_flash('success', "Consultation follow-up recorded successfully! Next interaction set for <strong>" . date('d M Y', strtotime($nextDate)) . "</strong>.");
+    set_flash('success', "Follow-up recorded successfully! Next interaction set for <strong>" . date('d M Y', strtotime($nextDate)) . "</strong>.");
 } catch (Exception $e) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();

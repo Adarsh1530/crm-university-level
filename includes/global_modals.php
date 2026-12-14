@@ -74,7 +74,7 @@ try {
               <option value="Follow-up Scheduled">Follow-up Scheduled</option>
               <option value="Prospect Qualified">Prospect Qualified</option>
               <option value="Escalated to Counselor">Escalated to Counselor</option>
-              <option value="Converted">Converted to Customer</option>
+              <option value="Converted">Converted / Deal Closed</option>
               <option value="Disqualified">Disqualified</option>
             </select>
           </div>

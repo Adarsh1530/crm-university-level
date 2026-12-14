@@ -126,7 +126,7 @@ include __DIR__ . '/../includes/header.php';
   <div>
     <h1 style="font-size:1.5rem; font-weight:700; color:var(--text-heading); margin:0 0 0.35rem 0;">Daily Follow-up & Action Center</h1>
     <p style="font-size:0.875rem; color:var(--text-muted); margin:0;">
-      Counselor consultation schedule, direct calling station, and student interaction log.
+      Follow-up schedule, direct calling station, and lead interaction log.
     </p>
   </div>
   <div style="display:flex; gap:0.5rem; align-items:center;">
@@ -159,7 +159,7 @@ include __DIR__ . '/../includes/header.php';
     </div>
     <div>
       <div style="font-size:1.5rem; font-weight:800; color:#F83636; line-height:1.1;"><?= $countOverdue ?></div>
-      <div style="font-size:0.8rem; color:var(--text-muted); font-weight:600;">Overdue Consultations</div>
+      <div style="font-size:0.8rem; color:var(--text-muted); font-weight:600;">Overdue Follow-ups</div>
     </div>
   </a>
 
@@ -169,7 +169,7 @@ include __DIR__ . '/../includes/header.php';
     </div>
     <div>
       <div style="font-size:1.5rem; font-weight:800; color:#5955D1; line-height:1.1;"><?= $countUpcoming ?></div>
-      <div style="font-size:0.8rem; color:var(--text-muted); font-weight:600;">Upcoming Consultations</div>
+      <div style="font-size:0.8rem; color:var(--text-muted); font-weight:600;">Upcoming Follow-ups</div>
     </div>
   </a>
 
@@ -209,7 +209,7 @@ include __DIR__ . '/../includes/header.php';
     <input type="hidden" name="tab" value="<?= htmlspecialchars($tabFilter) ?>">
     
     <div style="flex:1; min-width:220px; position:relative;">
-      <input type="text" name="search" class="form-control" placeholder="Search student name, phone, notes..." value="<?= htmlspecialchars($search) ?>" style="padding-left:2.2rem;">
+      <input type="text" name="search" class="form-control" placeholder="Search lead name, phone, notes..." value="<?= htmlspecialchars($search) ?>" style="padding-left:2.2rem;">
       <i class="fa-solid fa-magnifying-glass" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--text-light);"></i>
     </div>
 

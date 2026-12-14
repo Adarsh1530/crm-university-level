@@ -22,7 +22,7 @@ $activePage = 'leads';
 
 // Type filter: all, leads, customers
 $type = strtolower(trim($_GET['type'] ?? 'all'));
-if (!in_array($type, ['all', 'leads', 'customers'])) {
+if (!in_array($type, ['all', 'leads', 'customers', 'qualified'])) {
     $type = 'all';
 }
 
@@ -43,9 +43,9 @@ $where = ["l.is_archived = 0", $scopeClause];
 $params = [];
 
 if ($type === 'leads') {
-    $where[] = "l.is_customer = 0 AND l.active_status != 'Converted'";
-} elseif ($type === 'customers') {
-    $where[] = "(l.is_customer = 1 OR l.active_status = 'Converted')";
+    $where[] = "l.active_status NOT IN ('Prospect Qualified', 'Converted')";
+} elseif ($type === 'customers' || $type === 'qualified') {
+    $where[] = "l.active_status IN ('Prospect Qualified', 'Escalated to Counselor', 'Converted')";
 }
 
 // Search across Region Numbers, Customer ID, Name, Phone, and Business Name
@@ -133,7 +133,7 @@ include __DIR__ . '/../includes/header.php';
 <div class="page-header" style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1.25rem; flex-wrap:wrap; gap:1rem;">
   <div>
     <h1 style="font-size:1.4rem; font-weight:800; color:var(--text-heading); margin:0 0 0.25rem 0;">
-      <?= ($type === 'customers') ? 'Converted Customers Directory' : 'Leads Directory' ?>
+      <?= ($type === 'customers' || $type === 'qualified') ? 'Qualified & Converted Leads' : 'Leads Directory' ?>
     </h1>
     <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
       Regional distribution, phone cross-checking, prospectivity grading, and counselor routing.
@@ -156,16 +156,16 @@ include __DIR__ . '/../includes/header.php';
   </div>
 </div>
 
-<!-- Type Switcher Tabs (All, Leads, Converted) -->
+<!-- Type Switcher Tabs (All, Active Pipeline, Qualified Leads) -->
 <div style="display:flex; gap:0.5rem; margin-bottom:1.25rem; border-bottom:2px solid var(--border-color); padding-bottom:0.5rem;">
   <a href="<?= base_url('leads/index.php?type=all') ?>" class="btn btn-sm <?= ($type === 'all') ? 'btn-primary' : 'btn-ghost' ?>" style="font-weight:700; border-radius:8px;">
-    All Records (<?= $totalRecords ?>)
+    All Leads (<?= $totalRecords ?>)
   </a>
   <a href="<?= base_url('leads/index.php?type=leads') ?>" class="btn btn-sm <?= ($type === 'leads') ? 'btn-primary' : 'btn-ghost' ?>" style="font-weight:700; border-radius:8px;">
-    Active Leads
+    Active Pipeline
   </a>
-  <a href="<?= base_url('leads/index.php?type=customers') ?>" class="btn btn-sm <?= ($type === 'customers') ? 'btn-primary' : 'btn-ghost' ?>" style="font-weight:700; border-radius:8px;">
-    Converted Customers
+  <a href="<?= base_url('leads/index.php?type=qualified') ?>" class="btn btn-sm <?= ($type === 'customers' || $type === 'qualified') ? 'btn-primary' : 'btn-ghost' ?>" style="font-weight:700; border-radius:8px;">
+    Qualified & Converted Leads
   </a>
 </div>
 
@@ -313,9 +313,9 @@ include __DIR__ . '/../includes/header.php';
                 <a href="<?= base_url('leads/view.php?id=' . $l['id']) ?>" style="font-weight:700; color:var(--text-heading); text-decoration:none; font-size:0.92rem;">
                   <?= htmlspecialchars($l['full_name']) ?>
                 </a>
-                <?php if ($l['is_customer'] || $l['active_status'] === 'Converted'): ?>
+                <?php if (in_array($l['active_status'] ?? '', ['Prospect Qualified', 'Converted'])): ?>
                   <span class="badge badge-success" style="font-size:0.65rem; padding:1px 5px; margin-left:4px;">
-                    <i class="fa-solid fa-check"></i> CUSTOMER
+                    <i class="fa-solid fa-check"></i> QUALIFIED
                   </span>
                 <?php endif; ?>
               </td>

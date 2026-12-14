@@ -1,8 +1,7 @@
 <?php
 /**
- * Add New Lead / Student Registration
- * Enterprise University Admissions & Enrollment Management System (UniCRM)
- * Aligned 1:1 with User Manual Section 9.2.7 & Figure p13
+ * Add New Lead - 100% Lead-Only CRM Registration
+ * Captures contact verification details, business account info, regional zone, prospectivity tier, and counselor routing.
  */
 
 require_once __DIR__ . '/../config/database.php';
@@ -17,20 +16,13 @@ $pageTitle = 'Add New Lead';
 $activePage = 'add_lead';
 
 $branches = $pdo->query("SELECT id, name, city FROM branches WHERE status = 'Active' ORDER BY name ASC")->fetchAll();
-$intakes = $pdo->query("SELECT name, year, term FROM intake_cycles WHERE status = 'Active' ORDER BY sort_order ASC")->fetchAll();
-
-$cslSql = "
-    SELECT u.id, u.name, u.branch_id, b.name AS branch_name
-    FROM users u 
-    JOIN roles r ON u.role_id = r.id 
-    LEFT JOIN branches b ON u.branch_id = b.id 
-    WHERE r.name = 'counselor' AND u.status = 'Active'
-";
-if (is_branch_manager()) {
-    $cslSql .= " AND u.branch_id = " . (int)$currentUser['branch_id'];
-}
-$cslSql .= " ORDER BY u.name ASC";
-$counselors = $pdo->query($cslSql)->fetchAll();
+$counselors = $pdo->query("
+    SELECT u.id, u.name, u.branch_id, r.label AS role_label
+    FROM users u
+    JOIN roles r ON u.role_id = r.id
+    WHERE u.status = 'Active'
+    ORDER BY u.name ASC
+")->fetchAll();
 
 // Handle Form Submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -39,94 +31,90 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $fullName = trim($_POST['full_name'] ?? '');
     $rawPhone = trim($_POST['phone'] ?? '');
     $alternatePhone = trim($_POST['alternate_phone'] ?? '');
+    $businessName = trim($_POST['business_name'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $city = trim($_POST['city'] ?? '');
-    $state = trim($_POST['state'] ?? '');
-    $country = trim($_POST['country'] ?? 'India');
-    $dob = !empty($_POST['dob']) ? $_POST['dob'] : null;
-    $gender = trim($_POST['gender'] ?? 'Other');
 
-    $highestQual = trim($_POST['highest_qualification'] ?? '');
-    $collegeName = trim($_POST['college_name'] ?? '');
+    $regionNumber = trim($_POST['region_number'] ?? 'REG-01');
+    $mainRegion = trim($_POST['main_region'] ?? 'Central Zone');
+    $subArea = trim($_POST['sub_area'] ?? 'Downtown Central');
+    $zoneType = trim($_POST['zone_type'] ?? 'Center');
 
-    $hasIelts = isset($_POST['has_ielts']) ? 1 : 0;
-    $ieltsScore = trim($_POST['ielts_score'] ?? '');
-    $hasPan = isset($_POST['has_pancard']) ? 1 : 0;
-    $panNumber = trim($_POST['pan_number'] ?? '');
-
-    $preferredCountry = trim($_POST['preferred_country'] ?? 'United Kingdom');
-    $preferredCourse = trim($_POST['preferred_course'] ?? '');
-    $intakeYear = !empty($_POST['intake_year']) ? (int)$_POST['intake_year'] : 2026;
-    $intakeTerm = trim($_POST['intake_term'] ?? 'September');
     $prospectivity = trim($_POST['prospectivity'] ?? 'Warm');
-    $priority = $prospectivity; // Keep mapped
-    $source = trim($_POST['source'] ?? 'Walk-in');
+    $priorityMap = ['Hot' => 'High', 'Warm' => 'Moderate', 'Cold' => 'Low'];
+    $priority = $priorityMap[$prospectivity] ?? 'Moderate';
+    $activeStatus = trim($_POST['active_status'] ?? 'New Lead');
+    $source = trim($_POST['source'] ?? 'Direct Inquiry');
+    $isLongCycle = isset($_POST['is_long_cycle']) ? 1 : 0;
+    $isPhoneVerified = isset($_POST['is_phone_verified']) ? 1 : 0;
     $notes = trim($_POST['notes'] ?? '');
 
-    // Branch & Counselor Assignment resolution
+    // Assignment resolution
     if (is_counselor()) {
-        $branchId = (int)$currentUser['branch_id'];
+        $branchId = (int)($currentUser['branch_id'] ?: 1);
         $counselorId = (int)$currentUser['id'];
-    } elseif (is_branch_manager()) {
-        $branchId = (int)$currentUser['branch_id'];
-        $counselorId = (int)($_POST['counselor_id'] ?? 0);
     } else {
-        $branchId = (int)($_POST['branch_id'] ?? 0);
-        $counselorId = (int)($_POST['counselor_id'] ?? 0);
+        $branchId = (int)($_POST['branch_id'] ?? ($currentUser['branch_id'] ?: 1));
+        $counselorId = (int)($_POST['counselor_id'] ?? $currentUser['id']);
     }
 
-    if (empty($fullName) || empty($rawPhone) || $branchId <= 0 || $counselorId <= 0) {
-        set_flash('danger', 'Please enter candidate Full Name, Phone Number, and select valid Branch and Counselor.');
+    if (empty($fullName) || empty($rawPhone)) {
+        set_flash('danger', 'Please enter Lead Full Name and Mobile Number.');
     } else {
         $cleanPhone = normalize_phone($rawPhone);
         if (strlen($cleanPhone) < 10) {
             set_flash('danger', 'Please provide a valid 10-digit phone number.');
         } else {
-            // Check canonical duplicate: Only one lead can be created using a mobile number
             $duplicateLead = check_phone_duplicate($cleanPhone);
             if ($duplicateLead) {
-                set_flash('danger', "Duplicate Blocked: An active lead or client already exists with phone <strong>{$cleanPhone}</strong> (" . htmlspecialchars($duplicateLead['full_name']) . " - " . htmlspecialchars($duplicateLead['lead_code']) . ").");
+                set_flash('danger', "Duplicate Blocked: An active lead already exists with phone <strong>{$cleanPhone}</strong> (" . htmlspecialchars($duplicateLead['full_name']) . " - " . htmlspecialchars($duplicateLead['lead_code']) . ").");
             } else {
-                // Generate Lead Code (e.g. LED-2026-0010)
                 $currentYear = date('Y');
-                $stmtCount = $pdo->query("SELECT COUNT(*) FROM leads");
-                $seq = (int)$stmtCount->fetchColumn() + 1;
+                $seq = (int)$pdo->query("SELECT COALESCE(MAX(id), 0) FROM leads")->fetchColumn() + 1;
                 $leadCode = sprintf("LED-%s-%04d", $currentYear, $seq);
+
+                $completeness = 55
+                    + (!empty($email) ? 15 : 0)
+                    + (!empty($businessName) ? 15 : 0)
+                    + (!empty($city) ? 5 : 0)
+                    + ($isPhoneVerified ? 10 : 0);
 
                 try {
                     $pdo->beginTransaction();
 
                     $stmt = $pdo->prepare("
                         INSERT INTO leads (
-                            lead_code, full_name, email, phone, alternate_phone, city, state, country,
-                            dob, gender, pan_number,
-                            has_ielts, english_test, english_score, ielts_overall,
-                            branch_id, assigned_counselor_id, stage, secondary_status, prospectivity, priority, source,
-                            preferred_country, preferred_course, intake_year, intake_term,
-                            highest_qualification, college_name,
-                            notes, assigned_at, created_by
+                            lead_code, full_name, business_name, email, phone, mobile_number, phone_normalized, alternate_phone, city,
+                            region_number, main_region, sub_area, zone_type,
+                            is_phone_verified, phone_verified_at, phone_verified_by,
+                            record_completeness, active_status, prospectivity, priority, source, stage, secondary_status,
+                            is_long_cycle, branch_id, assigned_counselor_id, notes, assigned_at, created_by
                         ) VALUES (
-                            ?, ?, ?, ?, ?, ?, ?, ?,
-                            ?, ?, ?,
+                            ?, ?, ?, ?, ?, ?, ?, ?, ?,
                             ?, ?, ?, ?,
-                            ?, ?, 'ENQUIRY', 'Active', ?, ?, ?,
-                            ?, ?, ?, ?,
-                            ?, ?,
-                            ?, NOW(), ?
+                            ?, " . ($isPhoneVerified ? "NOW()" : "NULL") . ", " . ($isPhoneVerified ? "?" : "NULL") . ",
+                            ?, ?, ?, ?, ?, 'ENQUIRY', 'Active',
+                            ?, ?, ?, ?, NOW(), ?
                         )
                     ");
-                    $stmt->execute([
-                        $leadCode, $fullName, $email, $cleanPhone, $alternatePhone, $city, $state, $country,
-                        $dob, $gender, $panNumber,
-                        $hasIelts, ($hasIelts ? 'IELTS' : 'None'), $ieltsScore, $ieltsScore,
-                        $branchId, $counselorId, $prospectivity, $priority, $source,
-                        $preferredCountry, $preferredCourse, $intakeYear, $intakeTerm,
-                        $highestQual, $collegeName,
-                        $notes, $currentUser['id']
-                    ]);
+
+                    $execParams = [
+                        $leadCode, $fullName, $businessName ?: null, $email, $cleanPhone, $cleanPhone, $cleanPhone, $alternatePhone, $city,
+                        $regionNumber, $mainRegion, $subArea, $zoneType,
+                        $isPhoneVerified
+                    ];
+                    if ($isPhoneVerified) {
+                        $execParams[] = $currentUser['id'];
+                    }
+                    array_push(
+                        $execParams,
+                        $completeness, $activeStatus, $prospectivity, $priority, $source,
+                        $isLongCycle, $branchId, $counselorId, $notes, $currentUser['id']
+                    );
+
+                    $stmt->execute($execParams);
                     $newLeadId = $pdo->lastInsertId();
 
-                    // Notification
                     if ($counselorId !== (int)$currentUser['id']) {
                         $notifStmt = $pdo->prepare("
                             INSERT INTO notifications (user_id, title, message, link, status)
@@ -134,17 +122,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ");
                         $notifStmt->execute([
                             $counselorId,
-                            "Candidate {$fullName} has been registered and assigned to your caseload.",
+                            "Lead {$fullName} ({$regionNumber}) has been registered and routed to your worklist.",
                             "leads/view.php?id={$newLeadId}"
                         ]);
                     }
 
-                    // Activity log
                     log_activity(
                         $currentUser['id'],
                         $newLeadId,
                         'Lead Created',
-                        "Lead {$fullName} ({$cleanPhone}) registered as {$leadCode}."
+                        "Lead {$fullName} ({$cleanPhone}) registered as {$leadCode} in {$regionNumber} ({$mainRegion})."
                     );
 
                     $pdo->commit();
@@ -164,12 +151,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 include __DIR__ . '/../includes/header.php';
 ?>
 
-<!-- Breadcrumb & Page Header -->
 <div class="page-header" style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1.5rem; flex-wrap:wrap; gap:1rem;">
   <div>
-    <h1 style="font-size:1.5rem; font-weight:700; color:var(--text-heading); margin:0 0 0.35rem 0;">Create New Lead</h1>
+    <h1 style="font-size:1.5rem; font-weight:800; color:var(--text-heading); margin:0 0 0.35rem 0;">Register New Lead</h1>
     <p style="font-size:0.875rem; color:var(--text-muted); margin:0;">
-      Register candidate details, regional branch allocation, target study destination, and prospectivity tier.
+      Capture lead contact details, business account profile, regional zone allocation, prospectivity tier, and counselor routing.
     </p>
   </div>
   <div style="display:flex; gap:0.5rem; align-items:center;">
@@ -177,7 +163,7 @@ include __DIR__ . '/../includes/header.php';
       <i class="fa-solid fa-bolt"></i> 1-Click Fast Add
     </button>
     <a href="<?= base_url('leads/index.php') ?>" class="btn btn-secondary btn-sm">
-      <i class="fa-solid fa-arrow-left"></i> Back to Student Directory
+      <i class="fa-solid fa-arrow-left"></i> Back to Leads Directory
     </a>
   </div>
 </div>
@@ -185,169 +171,153 @@ include __DIR__ . '/../includes/header.php';
 <form method="POST" action="<?= base_url('leads/add.php') ?>">
   <?= csrf_field() ?>
 
-  <!-- Core Student & Study Registration Card (Figure p13) -->
   <div class="card" style="margin-bottom:1.5rem; padding:1.75rem; border:1px solid rgba(89,85,209,0.2); box-shadow:0 4px 14px rgba(89,85,209,0.06);">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem; border-bottom:1px solid var(--border-color); padding-bottom:0.75rem;">
-      <h3 style="font-size:1.15rem; font-weight:700; color:var(--text-heading); margin:0; display:flex; align-items:center; gap:0.5rem;">
-        <i class="fa-solid fa-user-graduate" style="color:var(--primary);"></i> Student Lead Information
+      <h3 style="font-size:1.15rem; font-weight:800; color:var(--text-heading); margin:0; display:flex; align-items:center; gap:0.5rem;">
+        <i class="fa-solid fa-user-plus" style="color:var(--primary);"></i> Lead Contact, Business & Regional Details
       </h3>
-      <span class="badge badge-primary" style="font-size:0.72rem; padding:3px 8px;">Section 9.2.7</span>
+      <span class="badge badge-primary" style="font-size:0.72rem; padding:3px 8px;">Lead Registration</span>
     </div>
 
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:1.25rem;">
-      <!-- Mobile Number (Required, with Real-Time Duplicate Validation - User Manual Page 13) -->
+      <!-- Mobile Number -->
       <div class="form-group">
         <label class="form-label" style="font-weight:700;">Mobile Number <span style="color:red;">*</span></label>
         <div style="position:relative;">
-          <input type="tel" id="leadAddPhone" name="phone" class="form-control" placeholder="e.g. 9847112233" required value="<?= htmlspecialchars($_POST['phone'] ?? '') ?>" oninput="checkLeadPhoneDuplicate(this.value, 'leadAddPhoneFeedback', 'btn-save-lead-details')">
+          <input type="tel" id="leadAddPhone" name="phone" class="form-control" placeholder="e.g. 8787946896" required value="<?= htmlspecialchars($_POST['phone'] ?? '') ?>" oninput="checkLeadPhoneDuplicate(this.value, 'leadAddPhoneFeedback', 'btn-save-lead-details')">
           <i class="fa-solid fa-phone" style="position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--text-light);"></i>
         </div>
         <div id="leadAddPhoneFeedback" style="display:none; margin-top:6px; font-size:0.8rem;"></div>
-        <small style="font-size:0.72rem; color:var(--text-muted);">Only one lead can be created per mobile number.</small>
-      </div>
-
-      <!-- Location / Branch Allocation -->
-      <div class="form-group">
-        <label class="form-label" style="font-weight:700;">Location / Branch <span style="color:red;">*</span></label>
-        <?php if (is_super_admin()): ?>
-          <select name="branch_id" id="lead_branch_id" class="form-control" required onchange="filterCounselors(this.value)">
-            <option value="">Select Branch...</option>
-            <?php foreach ($branches as $b): ?>
-              <option value="<?= $b['id'] ?>"><?= htmlspecialchars($b['name']) ?></option>
-            <?php endforeach; ?>
-          </select>
-        <?php else: ?>
-          <input type="hidden" name="branch_id" value="<?= $currentUser['branch_id'] ?? 1 ?>">
-          <input type="text" class="form-control" value="<?= htmlspecialchars($currentUser['branch_name'] ?? 'Main Branch') ?>" disabled style="background:#f1f5f9;">
-        <?php endif; ?>
-      </div>
-
-      <!-- Prospectivity Level (Section 9.2.3) -->
-      <div class="form-group">
-        <label class="form-label" style="font-weight:700;">Prospectivity <span style="color:red;">*</span></label>
-        <select name="prospectivity" class="form-control" required>
-          <option value="Hot">🔥 Hot (High Intent)</option>
-          <option value="Warm" selected>⚡ Warm (Moderate)</option>
-          <option value="Cold">🌱 Cold (Low / Awaiting)</option>
-        </select>
-      </div>
-
-      <!-- InTake Year & Term (Section 9.2.4) -->
-      <div class="form-group">
-        <label class="form-label" style="font-weight:700;">InTake <span style="color:red;">*</span></label>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
-          <select name="intake_term" class="form-control">
-            <option value="September" selected>September</option>
-            <option value="January">January</option>
-            <option value="May">May</option>
-          </select>
-          <select name="intake_year" class="form-control">
-            <option value="2026" selected>2026</option>
-            <option value="2027">2027</option>
-            <option value="2028">2028</option>
-          </select>
-        </div>
+        <small style="font-size:0.72rem; color:var(--text-muted);">Cross-checked against active lead records for uniqueness.</small>
       </div>
 
       <!-- Full Name -->
       <div class="form-group">
-        <label class="form-label" style="font-weight:700;">Student Full Name <span style="color:red;">*</span></label>
-        <input type="text" name="full_name" class="form-control" placeholder="e.g. Arun Kumar" required value="<?= htmlspecialchars($_POST['full_name'] ?? '') ?>">
+        <label class="form-label" style="font-weight:700;">Lead Full Name <span style="color:red;">*</span></label>
+        <input type="text" name="full_name" class="form-control" placeholder="e.g. Rahul Nair" required value="<?= htmlspecialchars($_POST['full_name'] ?? '') ?>">
       </div>
 
-      <!-- Date of Birth -->
+      <!-- Business / Account Name -->
       <div class="form-group">
-        <label class="form-label" style="font-weight:600;">Date of Birth</label>
-        <input type="date" name="dob" class="form-control" value="<?= htmlspecialchars($_POST['dob'] ?? '') ?>">
-      </div>
-
-      <!-- Gender -->
-      <div class="form-group">
-        <label class="form-label" style="font-weight:600;">Gender</label>
-        <select name="gender" class="form-control">
-          <option value="Male">Male</option>
-          <option value="Female">Female</option>
-          <option value="Other">Other</option>
-        </select>
-      </div>
-
-      <!-- Secondary Phone -->
-      <div class="form-group">
-        <label class="form-label" style="font-weight:600;">Secondary / Landline Phone</label>
-        <input type="text" name="alternate_phone" class="form-control" placeholder="e.g. 0495-2345678" value="<?= htmlspecialchars($_POST['alternate_phone'] ?? '') ?>">
+        <label class="form-label" style="font-weight:700;">Owner / Business Account Name</label>
+        <input type="text" name="business_name" class="form-control" placeholder="e.g. Nair Global Enterprises" value="<?= htmlspecialchars($_POST['business_name'] ?? '') ?>">
       </div>
 
       <!-- Email Address -->
       <div class="form-group">
         <label class="form-label" style="font-weight:600;">Email Address</label>
-        <input type="email" name="email" class="form-control" placeholder="student@example.com" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>">
+        <input type="email" name="email" class="form-control" placeholder="lead@example.com" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>">
       </div>
 
-      <!-- Qualification -->
+      <!-- Secondary Phone -->
       <div class="form-group">
-        <label class="form-label" style="font-weight:600;">Highest Qualification</label>
-        <input type="text" name="highest_qualification" class="form-control" placeholder="e.g. B.Tech Mechanical / B.Com" value="<?= htmlspecialchars($_POST['highest_qualification'] ?? '') ?>">
+        <label class="form-label" style="font-weight:600;">Secondary / Alternate Phone</label>
+        <input type="text" name="alternate_phone" class="form-control" placeholder="e.g. 0495-2345678" value="<?= htmlspecialchars($_POST['alternate_phone'] ?? '') ?>">
       </div>
 
-      <!-- College / Institution -->
+      <!-- Region Number -->
       <div class="form-group">
-        <label class="form-label" style="font-weight:600;">College / Institution</label>
-        <input type="text" name="college_name" class="form-control" placeholder="e.g. Govt Engineering College" value="<?= htmlspecialchars($_POST['college_name'] ?? '') ?>">
+        <label class="form-label" style="font-weight:700;">Region Identifier <span style="color:red;">*</span></label>
+        <select name="region_number" class="form-control" required>
+          <option value="REG-01">REG-01 (Central Hub)</option>
+          <option value="REG-02">REG-02 (High Street Commercial)</option>
+          <option value="REG-03">REG-03 (North Corridor)</option>
+          <option value="REG-04">REG-04 (South / Outer Zone)</option>
+        </select>
+      </div>
+
+      <!-- Main Region -->
+      <div class="form-group">
+        <label class="form-label" style="font-weight:700;">Main Region <span style="color:red;">*</span></label>
+        <select name="main_region" class="form-control" required>
+          <option value="Central Zone" selected>Central Zone (High Density)</option>
+          <option value="North Zone">North Zone</option>
+          <option value="South Zone">South Zone</option>
+          <option value="West Zone">West Zone</option>
+        </select>
+      </div>
+
+      <!-- Sub-area -->
+      <div class="form-group">
+        <label class="form-label" style="font-weight:600;">Sub-Area / Locality</label>
+        <input type="text" name="sub_area" class="form-control" placeholder="e.g. Downtown Central" value="<?= htmlspecialchars($_POST['sub_area'] ?? 'Downtown Central') ?>">
+      </div>
+
+      <!-- Zone Type -->
+      <div class="form-group">
+        <label class="form-label" style="font-weight:700;">Geographic Zone Type <span style="color:red;">*</span></label>
+        <select name="zone_type" class="form-control" required>
+          <option value="Center" selected>Center (High Prospectivity)</option>
+          <option value="Sub-area">Sub-area</option>
+          <option value="Outer Zone">Outer Zone (Regional Expansion)</option>
+        </select>
+      </div>
+
+      <!-- Prospectivity Level -->
+      <div class="form-group">
+        <label class="form-label" style="font-weight:700;">Prospectivity Tier <span style="color:red;">*</span></label>
+        <select name="prospectivity" class="form-control" required>
+          <option value="Hot">🔥 Hot (High Prospectivity)</option>
+          <option value="Warm" selected>⚡ Warm (Moderate)</option>
+          <option value="Cold">💤 Cold (Low / Awaiting)</option>
+        </select>
+      </div>
+
+      <!-- Active Status -->
+      <div class="form-group">
+        <label class="form-label" style="font-weight:700;">Active Status</label>
+        <select name="active_status" class="form-control">
+          <option value="New Lead" selected>New Lead</option>
+          <option value="Call In Progress">Call In Progress</option>
+          <option value="Contacted">Contacted</option>
+          <option value="Follow-up Scheduled">Follow-up Scheduled</option>
+          <option value="Prospect Qualified">Prospect Qualified</option>
+          <option value="Escalated to Counselor">Escalated to Counselor</option>
+        </select>
       </div>
 
       <!-- Lead Source -->
       <div class="form-group">
-        <label class="form-label" style="font-weight:600;">Source of Lead</label>
+        <label class="form-label" style="font-weight:700;">Lead Ingestion Source</label>
         <select name="source" class="form-control">
-          <option value="Walk-in">Walk-in Inquiry</option>
-          <option value="Website">Website Form</option>
-          <option value="College Data">College Data Pool</option>
-          <option value="Student Referral">Student Referral</option>
-          <option value="Meta Ads">Meta / Social Ads</option>
-          <option value="Google Ads">Google Ads</option>
-          <option value="Direct Reference">Direct Reference</option>
+          <option value="Social Media (Meta Ads)">Social Media (Meta Ads)</option>
+          <option value="Social Media (Instagram)">Social Media (Instagram)</option>
+          <option value="Social Media (Google Ads)">Social Media (Google Ads)</option>
+          <option value="Social Media (TikTok Ads)">Social Media (TikTok Ads)</option>
+          <option value="Direct Inquiry">Direct Inquiry / Inbound Call</option>
+          <option value="Referral">Partner / Client Referral</option>
         </select>
       </div>
 
-      <!-- Address / City -->
+      <!-- City / Location -->
       <div class="form-group">
         <label class="form-label" style="font-weight:600;">City / Address</label>
-        <input type="text" name="city" class="form-control" placeholder="e.g. Calicut, Kerala" value="<?= htmlspecialchars($_POST['city'] ?? '') ?>">
+        <input type="text" name="city" class="form-control" placeholder="e.g. Kochi / Central Hub" value="<?= htmlspecialchars($_POST['city'] ?? '') ?>">
       </div>
 
-      <!-- Preferred Country -->
-      <div class="form-group">
-        <label class="form-label" style="font-weight:700;">Preferred Country <span style="color:red;">*</span></label>
-        <select name="preferred_country" class="form-control" required>
-          <option value="United Kingdom" selected>United Kingdom (UK)</option>
-          <option value="Canada">Canada</option>
-          <option value="Australia">Australia</option>
-          <option value="United States">United States (USA)</option>
-          <option value="Ireland">Ireland</option>
-          <option value="Germany">Germany</option>
-          <option value="New Zealand">New Zealand</option>
-          <option value="Europe General">Europe General</option>
-        </select>
-      </div>
-
-      <!-- Preferred Course -->
-      <div class="form-group">
-        <label class="form-label" style="font-weight:600;">Preferred Course</label>
-        <input type="text" name="preferred_course" class="form-control" placeholder="e.g. M.Sc Automotive Engineering" value="<?= htmlspecialchars($_POST['preferred_course'] ?? '') ?>">
-      </div>
+      <!-- Branch / Hub -->
+      <?php if (is_super_admin()): ?>
+        <div class="form-group">
+          <label class="form-label" style="font-weight:700;">Assigned Hub</label>
+          <select name="branch_id" class="form-control">
+            <?php foreach ($branches as $b): ?>
+              <option value="<?= $b['id'] ?>"><?= htmlspecialchars($b['name']) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+      <?php endif; ?>
 
       <!-- Assigned Counselor -->
       <div class="form-group">
-        <label class="form-label" style="font-weight:700;">Assigned To <span style="color:red;">*</span></label>
+        <label class="form-label" style="font-weight:700;">Assign To Counselor / Agent <span style="color:red;">*</span></label>
         <?php if (is_counselor()): ?>
           <input type="hidden" name="counselor_id" value="<?= $currentUser['id'] ?>">
           <input type="text" class="form-control" value="<?= htmlspecialchars($currentUser['name']) ?> (You)" disabled style="background:#f1f5f9;">
         <?php else: ?>
-          <select name="counselor_id" id="lead_counselor_id" class="form-control" required>
-            <option value="">Select Counselor...</option>
+          <select name="counselor_id" class="form-control" required>
             <?php foreach ($counselors as $c): ?>
-              <option value="<?= $c['id'] ?>" data-branch="<?= $c['branch_id'] ?>">
-                <?= htmlspecialchars($c['name']) ?> (<?= htmlspecialchars($c['branch_name'] ?? 'Branch') ?>)
+              <option value="<?= $c['id'] ?>" <?= ($c['id'] == 3) ? 'selected' : '' ?>>
+                <?= htmlspecialchars($c['name']) ?> (<?= htmlspecialchars($c['role_label'] ?? 'Staff') ?>)
               </option>
             <?php endforeach; ?>
           </select>
@@ -355,37 +325,29 @@ include __DIR__ . '/../includes/header.php';
       </div>
     </div>
 
-    <!-- Quick Verification Section: IELTS & PAN Card (Figure p13 & Section 9.3) -->
+    <!-- Verification & Lifecycle Flags -->
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; margin-top:1.25rem; padding-top:1.25rem; border-top:1px solid var(--border-color);">
-      <!-- IELTS -->
       <div style="background:var(--bg-subtle); border-radius:10px; padding:1rem; border:1px solid var(--border-color);">
         <label style="display:flex; align-items:center; gap:0.5rem; font-weight:700; cursor:pointer; color:var(--text-heading);">
-          <input type="checkbox" name="has_ielts" id="chk_has_ielts" value="1" onchange="document.getElementById('ielts_score_wrap').style.display = this.checked ? 'block' : 'none';">
-          <span>Taken IELTS Exam?</span>
+          <input type="checkbox" name="is_phone_verified" value="1">
+          <span>Phone Number Cross-Checked & Verified</span>
         </label>
-        <div id="ielts_score_wrap" style="display:none; margin-top:0.75rem;">
-          <label class="form-label" style="font-size:0.78rem;">IELTS Overall Band Score</label>
-          <input type="text" name="ielts_score" class="form-control" placeholder="e.g. 7.0 or 6.5">
-        </div>
+        <small style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">Check if you already verified the digits aloud with the contact.</small>
       </div>
 
-      <!-- PAN Card -->
       <div style="background:var(--bg-subtle); border-radius:10px; padding:1rem; border:1px solid var(--border-color);">
         <label style="display:flex; align-items:center; gap:0.5rem; font-weight:700; cursor:pointer; color:var(--text-heading);">
-          <input type="checkbox" name="has_pancard" id="chk_has_pancard" value="1" onchange="document.getElementById('pan_number_wrap').style.display = this.checked ? 'block' : 'none';">
-          <span>Have PAN Card?</span>
+          <input type="checkbox" name="is_long_cycle" value="1">
+          <span>Long-Cycle Follow-Up Lead</span>
         </label>
-        <div id="pan_number_wrap" style="display:none; margin-top:0.75rem;">
-          <label class="form-label" style="font-size:0.78rem;">PAN Card Number</label>
-          <input type="text" name="pan_number" class="form-control" placeholder="e.g. ABCDE1234F" style="text-transform:uppercase;">
-        </div>
+        <small style="font-size:0.75rem; color:var(--text-muted); display:block; margin-top:4px;">Flag prospects requiring prolonged multi-week nurturing.</small>
       </div>
     </div>
 
-    <!-- Current Status / Consultation Note -->
+    <!-- Notes -->
     <div class="form-group" style="margin-top:1.25rem;">
-      <label class="form-label" style="font-weight:700;">Current Status / Consultation Note</label>
-      <textarea name="notes" class="form-control" rows="3" placeholder="Initial student consultation remarks, course interests, or next follow-up notes..."></textarea>
+      <label class="form-label" style="font-weight:700;">Initial Lead Remarks & Call Notes</label>
+      <textarea name="notes" class="form-control" rows="3" placeholder="Summary of initial inquiry, business needs, or next follow-up plan..."></textarea>
     </div>
 
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; border-top:1px solid var(--border-color); padding-top:1.25rem; margin-top:1.25rem;">
@@ -393,27 +355,10 @@ include __DIR__ . '/../includes/header.php';
         <i class="fa-solid fa-times"></i> Cancel
       </a>
       <button type="submit" id="btn-save-lead-details" class="btn btn-primary btn-lg" style="padding:0.65rem 2rem; font-weight:700;">
-        <i class="fa-solid fa-check"></i> Save Details
+        <i class="fa-solid fa-check"></i> Save Lead Record
       </button>
     </div>
   </div>
 </form>
-
-<script>
-function filterCounselors(branchId) {
-  const sel = document.getElementById('lead_counselor_id');
-  if (!sel) return;
-  sel.querySelectorAll('option').forEach((opt, idx) => {
-    if (idx === 0) return;
-    const bId = opt.getAttribute('data-branch');
-    if (!branchId || bId === branchId) {
-      opt.style.display = '';
-    } else {
-      opt.style.display = 'none';
-      if (opt.selected) sel.selectedIndex = 0;
-    }
-  });
-}
-</script>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>

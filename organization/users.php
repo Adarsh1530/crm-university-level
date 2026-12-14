@@ -124,7 +124,7 @@ include __DIR__ . '/../includes/header.php';
   <div>
     <h1 style="font-size:1.5rem; font-weight:700; color:var(--text-heading); margin:0 0 0.35rem 0;">Staff & User Management</h1>
     <p style="font-size:0.875rem; color:var(--text-muted); margin:0;">
-      Institutional roster of admissions managers, academic counselors, and admissions personnel with reporting hierarchy.
+      Lead operations team across Super Admin, Team Leaders, Counselors / Advisors, and Operations / Accessors.
     </p>
   </div>
   <div style="display:flex; gap:0.5rem; align-items:center;">
@@ -148,8 +148,9 @@ include __DIR__ . '/../includes/header.php';
       <select name="role" class="form-control">
         <option value="">All Roles</option>
         <option value="super_admin" <?= $roleFilter === 'super_admin' ? 'selected' : '' ?>>Super Admin</option>
-        <option value="manager" <?= $roleFilter === 'manager' ? 'selected' : '' ?>>Admissions Manager</option>
-        <option value="counselor" <?= $roleFilter === 'counselor' ? 'selected' : '' ?>>Counselor</option>
+        <option value="team_leader" <?= $roleFilter === 'team_leader' ? 'selected' : '' ?>>Team Leader</option>
+        <option value="counselor" <?= $roleFilter === 'counselor' ? 'selected' : '' ?>>Counselor / Advisor</option>
+        <option value="operations" <?= $roleFilter === 'operations' ? 'selected' : '' ?>>Operations / Accessor</option>
       </select>
     </div>
 

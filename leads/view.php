@@ -93,37 +93,8 @@ $fStmt = $pdo->prepare("
 $fStmt->execute([$leadId]);
 $followups = $fStmt->fetchAll();
 
-// Invoices (if converted customer)
-$invoices = [];
-try {
-    $invStmt = $pdo->prepare("
-        SELECT i.*, u.name AS created_by_name
-        FROM invoices i
-        LEFT JOIN users u ON i.created_by = u.id
-        WHERE i.lead_id = ?
-        ORDER BY i.id DESC
-    ");
-    $invStmt->execute([$leadId]);
-    $invoices = $invStmt->fetchAll();
-} catch (Exception $ie) {}
-
-// Payments
-$payments = [];
-try {
-    $payStmt = $pdo->prepare("
-        SELECT p.*, i.invoice_number, u.name AS received_by_name
-        FROM payments p
-        LEFT JOIN invoices i ON p.invoice_id = i.id
-        LEFT JOIN users u ON p.received_by = u.id
-        WHERE p.lead_id = ?
-        ORDER BY p.id DESC
-    ");
-    $payStmt->execute([$leadId]);
-    $payments = $payStmt->fetchAll();
-} catch (Exception $payEx) {}
-
-// Calculate Customer Status
-$isCustomer = ($lead['stage'] === 'CUSTOMER' || $lead['active_status'] === 'Converted' || !empty($lead['converted_at']) || !empty($invoices));
+// Lead Qualification Indicator
+$isQualified = in_array($lead['active_status'] ?? '', ['Prospect Qualified', 'Escalated to Counselor', 'Converted']);
 
 // Counselors List for Reassignment / Escalation
 $counselors = [];
@@ -212,14 +183,14 @@ include __DIR__ . '/../includes/header.php';
           </span>
         </div>
 
-        <?php if ($isCustomer): ?>
+        <?php if ($isQualified): ?>
           <div style="background:#dcfce7; color:#15803d; border-radius:8px; padding:0.4rem 0.6rem; font-size:0.8rem; font-weight:700;">
-            <i class="fa-solid fa-circle-check"></i> Converted Customer
+            <i class="fa-solid fa-circle-check"></i> <?= htmlspecialchars($lead['active_status'] ?? 'Qualified Lead') ?>
           </div>
         <?php else: ?>
-          <a href="<?= base_url('finance/create_invoice.php?lead_id=' . $lead['id']) ?>" class="btn btn-success btn-sm" style="width:100%; font-weight:700; padding:0.45rem; display:flex; align-items:center; justify-content:center; gap:6px;">
-            <i class="fa-solid fa-arrow-right-to-bracket"></i> Convert to Customer
-          </a>
+          <button type="button" onclick="openEscalateCounselorModal(<?= $lead['id'] ?>, '<?= htmlspecialchars(addslashes($lead['full_name'])) ?>')" class="btn btn-primary btn-sm" style="width:100%; font-weight:700; padding:0.45rem; display:flex; align-items:center; justify-content:center; gap:6px;">
+            <i class="fa-solid fa-share"></i> Qualify & Route Lead
+          </button>
         <?php endif; ?>
       </div>
 
@@ -315,11 +286,11 @@ include __DIR__ . '/../includes/header.php';
     </div>
   </div>
 
-  <!-- ==================== RIGHT COLUMN: 3 WORKSTREAM TABS (Calls, Follow-ups, Commercial) ==================== -->
+  <!-- ==================== RIGHT COLUMN: 2 LEAD WORKSTREAM TABS (Call Data Center & 4-Stage Follow-ups) ==================== -->
   <div>
     <!-- Workstream Tab Navigation -->
     <div style="display:flex; gap:0.35rem; border-bottom:2px solid var(--border-color); margin-bottom:1.5rem; background:#fff; padding:0.5rem 0.5rem 0 0.5rem; border-radius:10px 10px 0 0; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
-      <button type="button" onclick="switchWorkTab('calls')" id="tab-btn-calls" class="lead-nav-tab <?= $activeTab === 'calls' ? 'active' : '' ?>">
+      <button type="button" onclick="switchWorkTab('calls')" id="tab-btn-calls" class="lead-nav-tab <?= $activeTab !== 'followups' ? 'active' : '' ?>">
         <i class="fa-solid fa-phone-volume"></i> Call Data Center
         <span class="badge <?= count($callLogs) > 0 ? 'badge-primary' : 'badge-secondary' ?>" style="font-size:0.7rem; margin-left:4px;"><?= count($callLogs) ?></span>
       </button>
@@ -328,15 +299,10 @@ include __DIR__ . '/../includes/header.php';
         <i class="fa-solid fa-clock-rotate-left"></i> 4-Stage Follow-ups
         <span class="badge <?= count($followups) > 0 ? 'badge-primary' : 'badge-secondary' ?>" style="font-size:0.7rem; margin-left:4px;"><?= count($followups) ?></span>
       </button>
-
-      <button type="button" onclick="switchWorkTab('commercial')" id="tab-btn-commercial" class="lead-nav-tab <?= $activeTab === 'commercial' ? 'active' : '' ?>">
-        <i class="fa-solid fa-file-invoice-dollar"></i> Commercial & Invoices
-        <span class="badge <?= count($invoices) > 0 ? 'badge-primary' : 'badge-secondary' ?>" style="font-size:0.7rem; margin-left:4px;"><?= count($invoices) ?></span>
-      </button>
     </div>
 
     <!-- ==================== PANE 1: CALL DATA CENTER ==================== -->
-    <div id="pane-calls" class="lead-tab-pane <?= $activeTab === 'calls' ? 'active' : '' ?>">
+    <div id="pane-calls" class="lead-tab-pane <?= $activeTab !== 'followups' ? 'active' : '' ?>">
       
       <!-- Quick Call Entry Box -->
       <div class="card" style="margin-bottom:1.25rem; padding:1.25rem; border-radius:12px; background:#f8fafc; border:1px solid #e2e8f0;">
@@ -551,71 +517,6 @@ include __DIR__ . '/../includes/header.php';
         <?php endif; ?>
       </div>
 
-    </div>
-
-    <!-- ==================== PANE 3: COMMERCIAL & INVOICES ==================== -->
-    <div id="pane-commercial" class="lead-tab-pane <?= $activeTab === 'commercial' ? 'active' : '' ?>">
-      <div class="card" style="padding:1.5rem; border-radius:12px; margin-bottom:1.25rem;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
-          <div>
-            <h4 style="font-size:1.05rem; font-weight:800; color:var(--text-heading); margin:0;">
-              Commercial Invoices & Accounts
-            </h4>
-            <span style="font-size:0.78rem; color:var(--text-muted);">Client service vouchers, fee schedules, and payment vouchers</span>
-          </div>
-          <?php if (can('invoices', 'add')): ?>
-            <a href="<?= base_url('finance/create_invoice.php?lead_id=' . $lead['id']) ?>" class="btn btn-primary btn-sm" style="font-weight:700;">
-              <i class="fa-solid fa-plus"></i> Create Invoice
-            </a>
-          <?php endif; ?>
-        </div>
-
-        <?php if (empty($invoices)): ?>
-          <div style="text-align:center; padding:2.5rem; color:var(--text-muted); font-size:0.85rem;">
-            <i class="fa-solid fa-file-invoice" style="font-size:2rem; color:var(--text-light); margin-bottom:0.5rem; display:block;"></i>
-            No invoices generated for this account yet. Click "Convert to Customer" or "Create Invoice" to generate commercial retainer.
-          </div>
-        <?php else: ?>
-          <div class="table-responsive">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Invoice #</th>
-                  <th>Date</th>
-                  <th>Grand Total</th>
-                  <th>Paid Amount</th>
-                  <th>Balance Due</th>
-                  <th>Status</th>
-                  <th style="text-align:right;">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                <?php foreach ($invoices as $inv): ?>
-                  <tr>
-                    <td>
-                      <a href="<?= base_url('finance/view_invoice.php?id=' . $inv['id']) ?>" style="font-weight:700; color:var(--primary); text-decoration:none;">
-                        <?= htmlspecialchars($inv['invoice_number']) ?>
-                      </a>
-                    </td>
-                    <td style="font-size:0.8rem;"><?= date('d M Y', strtotime($inv['invoice_date'])) ?></td>
-                    <td style="font-weight:700; font-size:0.85rem;">₹<?= number_format($inv['grand_total'], 2) ?></td>
-                    <td style="color:#15803d; font-weight:700; font-size:0.85rem;">₹<?= number_format($inv['paid_total'] ?? $inv['paid_amount'], 2) ?></td>
-                    <td style="color:#b91c1c; font-weight:700; font-size:0.85rem;">₹<?= number_format($inv['balance_total'] ?? $inv['balance_due'], 2) ?></td>
-                    <td>
-                      <span class="badge <?= $inv['payment_status'] === 'Paid' ? 'badge-success' : 'badge-warning' ?>" style="font-size:0.72rem;">
-                        <?= htmlspecialchars($inv['payment_status']) ?>
-                      </span>
-                    </td>
-                    <td style="text-align:right;">
-                      <a href="<?= base_url('finance/view_invoice.php?id=' . $inv['id']) ?>" class="btn btn-secondary btn-sm" style="font-size:0.75rem; padding:3px 8px;">View &rarr;</a>
-                    </td>
-                  </tr>
-                <?php endforeach; ?>
-              </tbody>
-            </table>
-          </div>
-        <?php endif; ?>
-      </div>
     </div>
 
   </div>

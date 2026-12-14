@@ -110,7 +110,7 @@ include __DIR__ . '/../includes/header.php';
   <div>
     <h1 style="font-size:1.5rem; font-weight:700; color:var(--text-heading); margin:0 0 0.35rem 0;">Roles & Permissions Matrix</h1>
     <p style="font-size:0.875rem; color:var(--text-muted); margin:0;">
-      Granular privilege administration. Super Admin retains unrestricted authority. Configure access boundaries for Admissions Managers and Counselors.
+      Granular privilege administration. Super Admin retains unrestricted authority. Configure access boundaries for Team Leaders, Counselors / Advisors, and Operations / Accessors.
     </p>
   </div>
 </div>

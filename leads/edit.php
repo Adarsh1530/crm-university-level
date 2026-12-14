@@ -1,8 +1,7 @@
 <?php
 /**
- * Edit Student Lead Record
- * Enterprise University Admissions & Enrollment Management System (UniCRM)
- * Aligned 1:1 with User Manual Section 9.2.8 & Figure p14
+ * Edit Lead Record - 100% Lead-Only CRM
+ * Updates contact details, phone verification, business account completeness, regional segmentation, and lead status.
  */
 
 require_once __DIR__ . '/../config/database.php';
@@ -16,7 +15,7 @@ $leadId = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 $currentUser = current_user();
 
 if ($leadId <= 0 || !can_access_lead($leadId)) {
-    set_flash('danger', 'Access Denied: You cannot modify this student record.');
+    set_flash('danger', 'Access Denied: You cannot modify this lead record.');
     redirect('leads/index.php');
 }
 
@@ -29,21 +28,6 @@ if (!$lead) {
     redirect('leads/index.php');
 }
 
-$branches = $pdo->query("SELECT id, name, city FROM branches WHERE status = 'Active' ORDER BY name ASC")->fetchAll();
-
-$cslSql = "
-    SELECT u.id, u.name, u.branch_id, b.name AS branch_name
-    FROM users u 
-    JOIN roles r ON u.role_id = r.id 
-    LEFT JOIN branches b ON u.branch_id = b.id 
-    WHERE r.name = 'counselor' AND u.status = 'Active'
-";
-if (is_branch_manager()) {
-    $cslSql .= " AND u.branch_id = " . (int)$currentUser['branch_id'];
-}
-$cslSql .= " ORDER BY u.name ASC";
-$counselors = $pdo->query($cslSql)->fetchAll();
-
 // Handle Form Submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf_token($_POST['csrf_token'] ?? '');
@@ -51,56 +35,56 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $fullName = trim($_POST['full_name'] ?? '');
     $rawPhone = trim($_POST['phone'] ?? '');
     $alternatePhone = trim($_POST['alternate_phone'] ?? '');
+    $businessName = trim($_POST['business_name'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $city = trim($_POST['city'] ?? '');
-    $dob = !empty($_POST['dob']) ? $_POST['dob'] : null;
-    $gender = trim($_POST['gender'] ?? 'Other');
 
-    $highestQual = trim($_POST['highest_qualification'] ?? '');
-    $collegeName = trim($_POST['college_name'] ?? '');
+    $regionNumber = trim($_POST['region_number'] ?? 'REG-01');
+    $mainRegion = trim($_POST['main_region'] ?? 'Central Zone');
+    $subArea = trim($_POST['sub_area'] ?? 'Downtown Central');
+    $zoneType = trim($_POST['zone_type'] ?? 'Center');
 
-    $hasIelts = isset($_POST['has_ielts']) ? 1 : 0;
-    $ieltsScore = trim($_POST['ielts_score'] ?? '');
-    $hasPan = isset($_POST['has_pancard']) ? 1 : 0;
-    $panNumber = trim($_POST['pan_number'] ?? '');
-
-    $preferredCountry = trim($_POST['preferred_country'] ?? 'United Kingdom');
-    $preferredCourse = trim($_POST['preferred_course'] ?? '');
-    $intakeYear = !empty($_POST['intake_year']) ? (int)$_POST['intake_year'] : 2026;
-    $intakeTerm = trim($_POST['intake_term'] ?? 'September');
     $prospectivity = trim($_POST['prospectivity'] ?? 'Warm');
-    $priority = $prospectivity;
-    $source = trim($_POST['source'] ?? 'Walk-in');
+    $priorityMap = ['Hot' => 'High', 'Warm' => 'Moderate', 'Cold' => 'Low', 'High' => 'High', 'Moderate' => 'Moderate', 'Low' => 'Low'];
+    $priority = $priorityMap[$prospectivity] ?? 'Moderate';
+    $activeStatus = trim($_POST['active_status'] ?? 'New Lead');
+    $source = trim($_POST['source'] ?? 'Direct Inquiry');
+    $isLongCycle = isset($_POST['is_long_cycle']) ? 1 : 0;
+    $isPhoneVerified = isset($_POST['is_phone_verified']) ? 1 : 0;
     $notes = trim($_POST['notes'] ?? '');
 
     $cleanPhone = normalize_phone($rawPhone);
     if (empty($fullName) || strlen($cleanPhone) < 10) {
         set_flash('danger', 'Please enter a valid Full Name and 10-digit Phone Number.');
     } else {
-        // Check duplicate excluding this lead
         $dup = check_phone_duplicate($cleanPhone, $leadId);
         if ($dup) {
             set_flash('danger', "Duplicate Blocked: Phone number {$cleanPhone} is already in use by lead " . htmlspecialchars($dup['full_name']) . " ({$dup['lead_code']}).");
         } else {
+            $completeness = 55
+                + (!empty($email) ? 15 : 0)
+                + (!empty($businessName) ? 15 : 0)
+                + (!empty($city) ? 5 : 0)
+                + ($isPhoneVerified ? 10 : 0);
+
             try {
                 $updSql = "
                     UPDATE leads 
-                    SET full_name = ?, phone = ?, alternate_phone = ?, email = ?, city = ?,
-                        dob = ?, gender = ?, pan_number = ?,
-                        has_ielts = ?, english_test = ?, english_score = ?, ielts_overall = ?,
-                        highest_qualification = ?, college_name = ?,
-                        preferred_country = ?, preferred_course = ?, intake_year = ?, intake_term = ?,
-                        prospectivity = ?, priority = ?, source = ?, notes = ?
+                    SET full_name = ?, business_name = ?, phone = ?, mobile_number = ?, phone_normalized = ?,
+                        alternate_phone = ?, email = ?, city = ?,
+                        region_number = ?, main_region = ?, sub_area = ?, zone_type = ?,
+                        is_phone_verified = ?, record_completeness = ?,
+                        active_status = ?, prospectivity = ?, priority = ?, source = ?, is_long_cycle = ?, notes = ?,
+                        updated_at = NOW()
                     WHERE id = ?
                 ";
                 $updStmt = $pdo->prepare($updSql);
                 $updStmt->execute([
-                    $fullName, $cleanPhone, $alternatePhone, $email, $city,
-                    $dob, $gender, $panNumber,
-                    $hasIelts, ($hasIelts ? 'IELTS' : 'None'), $ieltsScore, $ieltsScore,
-                    $highestQual, $collegeName,
-                    $preferredCountry, $preferredCourse, $intakeYear, $intakeTerm,
-                    $prospectivity, $priority, $source, $notes,
+                    $fullName, $businessName ?: null, $cleanPhone, $cleanPhone, $cleanPhone,
+                    $alternatePhone, $email, $city,
+                    $regionNumber, $mainRegion, $subArea, $zoneType,
+                    $isPhoneVerified, $completeness,
+                    $activeStatus, $prospectivity, $priority, $source, $isLongCycle, $notes,
                     $leadId
                 ]);
 
@@ -122,14 +106,14 @@ include __DIR__ . '/../includes/header.php';
 
 <div class="page-header" style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1.5rem; flex-wrap:wrap; gap:1rem;">
   <div>
-    <h1 style="font-size:1.5rem; font-weight:700; color:var(--text-heading); margin:0 0 0.35rem 0;">Edit Student Lead Record</h1>
+    <h1 style="font-size:1.5rem; font-weight:800; color:var(--text-heading); margin:0 0 0.35rem 0;">Edit Lead Record</h1>
     <p style="font-size:0.875rem; color:var(--text-muted); margin:0;">
-      Updating profile for <strong><?= htmlspecialchars($lead['full_name']) ?></strong> (<?= htmlspecialchars($lead['lead_code']) ?>).
+      Updating lead profile for <strong><?= htmlspecialchars($lead['full_name']) ?></strong> (<?= htmlspecialchars($lead['lead_code']) ?>).
     </p>
   </div>
   <div>
     <a href="<?= base_url('leads/view.php?id=' . $lead['id']) ?>" class="btn btn-secondary btn-sm">
-      <i class="fa-solid fa-arrow-left"></i> Back to Lead Details
+      <i class="fa-solid fa-arrow-left"></i> Back to Lead Profile
     </a>
   </div>
 </div>
@@ -137,10 +121,10 @@ include __DIR__ . '/../includes/header.php';
 <form method="POST" action="<?= base_url('leads/edit.php?id=' . $lead['id']) ?>">
   <?= csrf_field() ?>
 
-  <!-- Personal & Contact Information -->
+  <!-- Contact & Business Information -->
   <div class="card" style="margin-bottom:1.5rem; padding:1.5rem;">
-    <h3 style="font-size:1.1rem; font-weight:700; color:var(--text-heading); margin:0 0 1.25rem 0;">
-      <i class="fa-solid fa-user" style="color:var(--primary); margin-right:6px;"></i> Personal & Contact Information
+    <h3 style="font-size:1.1rem; font-weight:800; color:var(--text-heading); margin:0 0 1.25rem 0;">
+      <i class="fa-solid fa-user" style="color:var(--primary); margin-right:6px;"></i> Contact & Business Account Details
     </h3>
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:1.25rem;">
       <div class="form-group">
@@ -152,24 +136,16 @@ include __DIR__ . '/../includes/header.php';
         <input type="text" name="phone" class="form-control" value="<?= htmlspecialchars($lead['phone']) ?>" required>
       </div>
       <div class="form-group">
+        <label class="form-label" style="font-weight:700;">Business / Account Name</label>
+        <input type="text" name="business_name" class="form-control" value="<?= htmlspecialchars($lead['business_name'] ?? '') ?>" placeholder="e.g. Nair Global Enterprises">
+      </div>
+      <div class="form-group">
         <label class="form-label">Secondary / Alternate Phone</label>
-        <input type="text" name="alternate_phone" class="form-control" value="<?= htmlspecialchars($lead['alternate_phone'] ?? '') ?>" placeholder="e.g. 0495-2345678">
+        <input type="text" name="alternate_phone" class="form-control" value="<?= htmlspecialchars($lead['alternate_phone'] ?? '') ?>">
       </div>
       <div class="form-group">
         <label class="form-label">Email Address</label>
         <input type="email" name="email" class="form-control" value="<?= htmlspecialchars($lead['email'] ?? '') ?>">
-      </div>
-      <div class="form-group">
-        <label class="form-label">Date of Birth</label>
-        <input type="date" name="dob" class="form-control" value="<?= htmlspecialchars($lead['dob'] ?? '') ?>">
-      </div>
-      <div class="form-group">
-        <label class="form-label">Gender</label>
-        <select name="gender" class="form-control">
-          <option value="Male" <?= ($lead['gender'] ?? '') === 'Male' ? 'selected' : '' ?>>Male</option>
-          <option value="Female" <?= ($lead['gender'] ?? '') === 'Female' ? 'selected' : '' ?>>Female</option>
-          <option value="Other" <?= ($lead['gender'] ?? '') === 'Other' ? 'selected' : '' ?>>Other</option>
-        </select>
       </div>
       <div class="form-group">
         <label class="form-label">City / Address</label>
@@ -178,105 +154,83 @@ include __DIR__ . '/../includes/header.php';
     </div>
   </div>
 
-  <!-- Study Preferences & InTake -->
+  <!-- Regional Segmentation & Lead Status -->
   <div class="card" style="margin-bottom:1.5rem; padding:1.5rem;">
-    <h3 style="font-size:1.1rem; font-weight:700; color:var(--text-heading); margin:0 0 1.25rem 0;">
-      <i class="fa-solid fa-earth-americas" style="color:var(--primary); margin-right:6px;"></i> Study Preferences & InTake
+    <h3 style="font-size:1.1rem; font-weight:800; color:var(--text-heading); margin:0 0 1.25rem 0;">
+      <i class="fa-solid fa-map-location-dot" style="color:var(--primary); margin-right:6px;"></i> Regional Segmentation & Classification
     </h3>
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:1.25rem;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:1.25rem;">
       <div class="form-group">
-        <label class="form-label" style="font-weight:700;">Target Destination <span style="color:red;">*</span></label>
-        <select name="preferred_country" class="form-control" required>
-          <?php foreach (['United Kingdom', 'Canada', 'Australia', 'United States', 'Ireland', 'Germany', 'New Zealand', 'Europe General'] as $c): ?>
-            <option value="<?= $c ?>" <?= $lead['preferred_country'] === $c ? 'selected' : '' ?>><?= $c ?></option>
+        <label class="form-label" style="font-weight:700;">Region Identifier</label>
+        <select name="region_number" class="form-control">
+          <?php foreach (['REG-01', 'REG-02', 'REG-03', 'REG-04'] as $rn): ?>
+            <option value="<?= $rn ?>" <?= ($lead['region_number'] ?? 'REG-01') === $rn ? 'selected' : '' ?>><?= $rn ?></option>
           <?php endforeach; ?>
         </select>
       </div>
       <div class="form-group">
-        <label class="form-label">Desired Course</label>
-        <input type="text" name="preferred_course" class="form-control" value="<?= htmlspecialchars($lead['preferred_course'] ?? '') ?>">
+        <label class="form-label" style="font-weight:700;">Main Region</label>
+        <select name="main_region" class="form-control">
+          <?php foreach (['Central Zone', 'North Zone', 'South Zone', 'West Zone'] as $mr): ?>
+            <option value="<?= $mr ?>" <?= ($lead['main_region'] ?? 'Central Zone') === $mr ? 'selected' : '' ?>><?= $mr ?></option>
+          <?php endforeach; ?>
+        </select>
       </div>
       <div class="form-group">
-        <label class="form-label" style="font-weight:700;">Prospectivity <span style="color:red;">*</span></label>
+        <label class="form-label">Sub-Area</label>
+        <input type="text" name="sub_area" class="form-control" value="<?= htmlspecialchars($lead['sub_area'] ?? 'Downtown Central') ?>">
+      </div>
+      <div class="form-group">
+        <label class="form-label" style="font-weight:700;">Zone Type</label>
+        <select name="zone_type" class="form-control">
+          <?php foreach (['Center', 'Sub-area', 'Outer Zone'] as $zt): ?>
+            <option value="<?= $zt ?>" <?= ($lead['zone_type'] ?? 'Center') === $zt ? 'selected' : '' ?>><?= $zt ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" style="font-weight:700;">Prospectivity</label>
         <?php $curP = $lead['prospectivity'] ?? $lead['priority'] ?? 'Warm'; ?>
         <select name="prospectivity" class="form-control" required>
           <option value="Hot" <?= ($curP === 'Hot' || $curP === 'High') ? 'selected' : '' ?>>🔥 Hot</option>
           <option value="Warm" <?= ($curP === 'Warm' || $curP === 'Moderate') ? 'selected' : '' ?>>⚡ Warm</option>
-          <option value="Cold" <?= ($curP === 'Cold' || $curP === 'Low') ? 'selected' : '' ?>>🌱 Cold</option>
+          <option value="Cold" <?= ($curP === 'Cold' || $curP === 'Low') ? 'selected' : '' ?>>💤 Cold</option>
         </select>
       </div>
       <div class="form-group">
-        <label class="form-label" style="font-weight:700;">InTake Year & Term <span style="color:red;">*</span></label>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
-          <select name="intake_term" class="form-control">
-            <option value="September" <?= ($lead['intake_term'] ?? '') === 'September' ? 'selected' : '' ?>>September</option>
-            <option value="January" <?= ($lead['intake_term'] ?? '') === 'January' ? 'selected' : '' ?>>January</option>
-            <option value="May" <?= ($lead['intake_term'] ?? '') === 'May' ? 'selected' : '' ?>>May</option>
-          </select>
-          <select name="intake_year" class="form-control">
-            <option value="2026" <?= ($lead['intake_year'] ?? 2026) == 2026 ? 'selected' : '' ?>>2026</option>
-            <option value="2027" <?= ($lead['intake_year'] ?? 2026) == 2027 ? 'selected' : '' ?>>2027</option>
-            <option value="2028" <?= ($lead['intake_year'] ?? 2026) == 2028 ? 'selected' : '' ?>>2028</option>
-          </select>
-        </div>
+        <label class="form-label" style="font-weight:700;">Active Status</label>
+        <select name="active_status" class="form-control">
+          <?php foreach (['New Lead', 'Call In Progress', 'Contacted', 'Follow-up Scheduled', 'Prospect Qualified', 'Escalated to Counselor', 'Converted', 'Disqualified'] as $st): ?>
+            <option value="<?= $st ?>" <?= ($lead['active_status'] ?? 'New Lead') === $st ? 'selected' : '' ?>><?= $st ?></option>
+          <?php endforeach; ?>
+        </select>
       </div>
       <div class="form-group">
-        <label class="form-label">Highest Qualification</label>
-        <input type="text" name="highest_qualification" class="form-control" value="<?= htmlspecialchars($lead['highest_qualification'] ?? '') ?>">
-      </div>
-      <div class="form-group">
-        <label class="form-label">College / Institution</label>
-        <input type="text" name="college_name" class="form-control" value="<?= htmlspecialchars($lead['college_name'] ?? '') ?>">
-      </div>
-      <div class="form-group">
-        <label class="form-label">Source of Lead</label>
+        <label class="form-label">Lead Source</label>
         <select name="source" class="form-control">
-          <?php foreach (['Walk-in', 'Website', 'College Data', 'Student Referral', 'Meta Ads', 'Google Ads', 'Direct Reference'] as $s): ?>
-            <option value="<?= $s ?>" <?= $lead['source'] === $s ? 'selected' : '' ?>><?= $s ?></option>
+          <?php foreach (['Social Media (Meta Ads)', 'Social Media (Instagram)', 'Social Media (Google Ads)', 'Social Media (TikTok Ads)', 'Direct Inquiry', 'Referral'] as $s): ?>
+            <option value="<?= $s ?>" <?= ($lead['source'] ?? '') === $s ? 'selected' : '' ?>><?= $s ?></option>
           <?php endforeach; ?>
         </select>
       </div>
     </div>
-  </div>
 
-  <!-- Verification Checks: IELTS & PAN Card (Figure p13 & Section 9.3) -->
-  <div class="card" style="margin-bottom:1.5rem; padding:1.5rem;">
-    <h3 style="font-size:1.1rem; font-weight:700; color:var(--text-heading); margin:0 0 1.25rem 0;">
-      <i class="fa-solid fa-id-card-clip" style="color:var(--primary); margin-right:6px;"></i> Verification Status (IELTS & PAN Card)
-    </h3>
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.25rem;">
-      <!-- IELTS -->
-      <?php $hasIeltsVal = !empty($lead['has_ielts']) || (!empty($lead['english_test']) && $lead['english_test'] === 'IELTS'); ?>
-      <div style="background:var(--bg-subtle); border-radius:10px; padding:1rem; border:1px solid var(--border-color);">
-        <label style="display:flex; align-items:center; gap:0.5rem; font-weight:700; cursor:pointer; color:var(--text-heading);">
-          <input type="checkbox" name="has_ielts" id="chk_has_ielts" value="1" <?= $hasIeltsVal ? 'checked' : '' ?> onchange="document.getElementById('ielts_score_wrap').style.display = this.checked ? 'block' : 'none';">
-          <span>Taken IELTS Exam?</span>
-        </label>
-        <div id="ielts_score_wrap" style="display:<?= $hasIeltsVal ? 'block' : 'none' ?>; margin-top:0.75rem;">
-          <label class="form-label" style="font-size:0.78rem;">IELTS Overall Band Score</label>
-          <input type="text" name="ielts_score" class="form-control" value="<?= htmlspecialchars($lead['english_score'] ?? $lead['ielts_overall'] ?? '') ?>" placeholder="e.g. 7.0 or 6.5">
-        </div>
-      </div>
-
-      <!-- PAN Card -->
-      <?php $hasPanVal = !empty($lead['pan_number']); ?>
-      <div style="background:var(--bg-subtle); border-radius:10px; padding:1rem; border:1px solid var(--border-color);">
-        <label style="display:flex; align-items:center; gap:0.5rem; font-weight:700; cursor:pointer; color:var(--text-heading);">
-          <input type="checkbox" name="has_pancard" id="chk_has_pancard" value="1" <?= $hasPanVal ? 'checked' : '' ?> onchange="document.getElementById('pan_number_wrap').style.display = this.checked ? 'block' : 'none';">
-          <span>Have PAN Card?</span>
-        </label>
-        <div id="pan_number_wrap" style="display:<?= $hasPanVal ? 'block' : 'none' ?>; margin-top:0.75rem;">
-          <label class="form-label" style="font-size:0.78rem;">PAN Card Number</label>
-          <input type="text" name="pan_number" class="form-control" value="<?= htmlspecialchars($lead['pan_number'] ?? '') ?>" placeholder="e.g. ABCDE1234F" style="text-transform:uppercase;">
-        </div>
-      </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; margin-top:1.25rem; padding-top:1.25rem; border-top:1px solid var(--border-color);">
+      <label style="display:flex; align-items:center; gap:0.5rem; font-weight:700; cursor:pointer; color:var(--text-heading);">
+        <input type="checkbox" name="is_phone_verified" value="1" <?= !empty($lead['is_phone_verified']) ? 'checked' : '' ?>>
+        <span>Phone Number Verified & Cross-Checked</span>
+      </label>
+      <label style="display:flex; align-items:center; gap:0.5rem; font-weight:700; cursor:pointer; color:var(--text-heading);">
+        <input type="checkbox" name="is_long_cycle" value="1" <?= !empty($lead['is_long_cycle']) ? 'checked' : '' ?>>
+        <span>Long-Cycle Follow-Up Lead</span>
+      </label>
     </div>
   </div>
 
   <!-- Current Status / Remarks -->
   <div class="card" style="margin-bottom:2rem; padding:1.5rem;">
     <div class="form-group" style="margin-bottom:1.25rem;">
-      <label class="form-label" style="font-weight:700;">Current Status / Consultation Notes</label>
+      <label class="form-label" style="font-weight:700;">Current Status / Interaction Notes</label>
       <textarea name="notes" class="form-control" rows="3"><?= htmlspecialchars($lead['notes'] ?? '') ?></textarea>
     </div>
 
@@ -285,7 +239,7 @@ include __DIR__ . '/../includes/header.php';
         <i class="fa-solid fa-times"></i> Cancel
       </a>
       <button type="submit" class="btn btn-primary btn-lg" style="padding:0.65rem 2rem; font-weight:700;">
-        <i class="fa-solid fa-check"></i> Save Details
+        <i class="fa-solid fa-check"></i> Save Lead Changes
       </button>
     </div>
   </div>

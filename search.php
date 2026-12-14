@@ -1,7 +1,6 @@
 <?php
 /**
- * Global Multi-Entity CRM Search Hub
- * Enterprise University Admissions & Enrollment Management System (UniCRM)
+ * Global Lead & Call Data Search Hub - 100% Lead-Only CRM
  */
 
 require_once __DIR__ . '/config/database.php';
@@ -10,7 +9,7 @@ require_once __DIR__ . '/includes/auth.php';
 
 require_login();
 
-$pageTitle = 'Global Search';
+$pageTitle = 'Global Lead Search';
 $activePage = 'search';
 $currentUser = current_user();
 
@@ -18,9 +17,7 @@ $q = trim($_GET['q'] ?? '');
 $scopeClause = get_crm_scope_clause('l', 'assigned_counselor_id', 'branch_id');
 
 $matchedLeads = [];
-$matchedCustomers = [];
-$matchedCollege = [];
-$matchedInvoices = [];
+$matchedCalls = [];
 
 if (!empty($q)) {
     $wild = "%{$q}%";
@@ -33,59 +30,45 @@ if (!empty($q)) {
             LEFT JOIN branches b ON l.branch_id = b.id
             LEFT JOIN users u ON l.assigned_counselor_id = u.id
             WHERE l.is_archived = 0 AND {$scopeClause}
-              AND (l.full_name LIKE ? OR l.lead_code LIKE ? OR l.phone LIKE ? OR l.email LIKE ? OR l.preferred_country LIKE ?)
+              AND (l.full_name LIKE ? OR l.lead_code LIKE ? OR l.phone LIKE ? OR l.email LIKE ? OR l.business_name LIKE ? OR l.region_number LIKE ? OR l.main_region LIKE ? OR l.sub_area LIKE ?)
             ORDER BY l.id DESC
-            LIMIT 20
+            LIMIT 25
         ");
-        $lStmt->execute([$wild, $wild, $wild, $wild, $wild]);
+        $lStmt->execute([$wild, $wild, $wild, $wild, $wild, $wild, $wild, $wild]);
         $matchedLeads = $lStmt->fetchAll();
     }
 
-    // 2. Search College Data Pool
-    if (can('college_data', 'view')) {
+    // 2. Search Linked Call Data Logs
+    try {
         $cStmt = $pdo->prepare("
-            SELECT c.*, b.name as branch_name
-            FROM college_data c
-            LEFT JOIN branches b ON c.branch_id = b.id
-            WHERE c.is_archived = 0
-              AND (c.student_name LIKE ? OR c.phone LIKE ? OR c.email LIKE ? OR c.college_name LIKE ?)
+            SELECT c.*, l.full_name, l.lead_code, l.region_number, u.name as caller_name
+            FROM call_logs c
+            JOIN leads l ON c.lead_id = l.id
+            LEFT JOIN users u ON c.caller_id = u.id
+            WHERE l.is_archived = 0 AND {$scopeClause}
+              AND (c.phone_dialed LIKE ? OR c.notes LIKE ? OR l.full_name LIKE ? OR l.lead_code LIKE ?)
             ORDER BY c.id DESC
-            LIMIT 15
+            LIMIT 20
         ");
         $cStmt->execute([$wild, $wild, $wild, $wild]);
-        $matchedCollege = $cStmt->fetchAll();
-    }
-
-    // 3. Search Invoices
-    if (can('invoices', 'view')) {
-        $iStmt = $pdo->prepare("
-            SELECT i.*, l.full_name, l.lead_code
-            FROM invoices i
-            JOIN leads l ON i.lead_id = l.id
-            WHERE {$scopeClause}
-              AND (i.invoice_number LIKE ? OR l.full_name LIKE ? OR l.lead_code LIKE ?)
-            ORDER BY i.id DESC
-            LIMIT 15
-        ");
-        $iStmt->execute([$wild, $wild, $wild]);
-        $matchedInvoices = $iStmt->fetchAll();
-    }
+        $matchedCalls = $cStmt->fetchAll();
+    } catch (Exception $ce) {}
 }
 
-$totalMatches = count($matchedLeads) + count($matchedCollege) + count($matchedInvoices);
+$totalMatches = count($matchedLeads) + count($matchedCalls);
 
 include __DIR__ . '/includes/header.php';
 ?>
 
 <div class="page-header" style="margin-bottom:1.5rem;">
-  <h1 style="font-size:1.5rem; font-weight:700; color:var(--text-heading); margin:0 0 0.35rem 0;">
-    Global Search Results
+  <h1 style="font-size:1.5rem; font-weight:800; color:var(--text-heading); margin:0 0 0.35rem 0;">
+    Global Lead & Call Data Search
   </h1>
   <p style="font-size:0.875rem; color:var(--text-muted); margin:0;">
     <?php if (!empty($q)): ?>
       Showing matches for &ldquo;<strong><?= htmlspecialchars($q) ?></strong>&rdquo; (<?= $totalMatches ?> results found).
     <?php else: ?>
-      Enter a query in the search bar above to search across leads, college data, invoices, and clients.
+      Search across lead records by region identifier (REG-01), lead ID, name, phone number, business account, or call notes.
     <?php endif; ?>
   </p>
 </div>
@@ -94,7 +77,7 @@ include __DIR__ . '/includes/header.php';
 <div class="card" style="margin-bottom:1.5rem; padding:1.25rem;">
   <form method="GET" action="<?= base_url('search.php') ?>" style="display:flex; gap:0.75rem;">
     <div style="flex:1; position:relative;">
-      <input type="text" name="q" class="form-control" placeholder="Search by student name, lead code, phone, email, college..." value="<?= htmlspecialchars($q) ?>" style="padding-left:2.4rem;">
+      <input type="text" name="q" class="form-control" placeholder="Search by region (e.g. REG-01), lead ID, name, phone, business..." value="<?= htmlspecialchars($q) ?>" style="padding-left:2.4rem;">
       <i class="fa-solid fa-magnifying-glass" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--text-light);"></i>
     </div>
     <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
@@ -104,21 +87,22 @@ include __DIR__ . '/includes/header.php';
 <?php if (!empty($q)): ?>
   <!-- Active Leads Matches -->
   <div class="card" style="margin-bottom:1.5rem; padding:1.5rem;">
-    <h3 style="font-size:1.1rem; font-weight:700; color:var(--text-heading); margin:0 0 1rem 0;">
-      <i class="fa-solid fa-user-graduate" style="color:var(--primary); margin-right:6px;"></i> Active Student Leads (<?= count($matchedLeads) ?>)
+    <h3 style="font-size:1.1rem; font-weight:800; color:var(--text-heading); margin:0 0 1rem 0;">
+      <i class="fa-solid fa-users-line" style="color:var(--primary); margin-right:6px;"></i> Matching Leads (<?= count($matchedLeads) ?>)
     </h3>
     <?php if (empty($matchedLeads)): ?>
-      <p style="color:var(--text-muted); font-size:0.85rem; margin:0;">No active student leads found.</p>
+      <p style="color:var(--text-muted); font-size:0.85rem; margin:0;">No matching leads found.</p>
     <?php else: ?>
       <div class="table-responsive">
         <table class="data-table">
           <thead>
             <tr>
-              <th>Lead Code & Name</th>
+              <th>Lead ID & Name</th>
+              <th>Business Account</th>
               <th>Contact Phone</th>
-              <th>Stage</th>
-              <th>Target Destination</th>
-              <th>Branch & Counselor</th>
+              <th>Region & Zone</th>
+              <th>Status & Prospectivity</th>
+              <th>Counselor</th>
               <th style="text-align:right;">Action</th>
             </tr>
           </thead>
@@ -131,12 +115,19 @@ include __DIR__ . '/includes/header.php';
                   </a>
                   <div style="font-family:monospace; font-size:0.72rem; color:var(--primary);"><?= htmlspecialchars($ml['lead_code']) ?></div>
                 </td>
-                <td style="font-family:monospace;"><?= htmlspecialchars($ml['phone']) ?></td>
-                <td><span class="badge badge-primary"><?= htmlspecialchars($ml['stage']) ?></span></td>
-                <td><?= htmlspecialchars($ml['preferred_country']) ?></td>
-                <td><?= htmlspecialchars($ml['branch_name'] ?? 'Branch') ?> • <?= htmlspecialchars($ml['counselor_name'] ?? 'Counselor') ?></td>
+                <td style="font-size:0.825rem;"><?= htmlspecialchars($ml['business_name'] ?: 'Individual') ?></td>
+                <td style="font-family:monospace; font-weight:700;"><?= htmlspecialchars($ml['phone']) ?></td>
+                <td>
+                  <span class="badge" style="background:#334155; color:#fff; font-size:0.7rem;"><?= htmlspecialchars($ml['region_number'] ?? 'REG-01') ?></span>
+                  <span style="font-size:0.78rem; color:var(--text-muted); margin-left:4px;"><?= htmlspecialchars($ml['main_region'] ?? 'Central Zone') ?></span>
+                </td>
+                <td>
+                  <span class="badge badge-primary"><?= htmlspecialchars($ml['active_status'] ?? 'New Lead') ?></span>
+                  <span class="badge badge-warning"><?= htmlspecialchars($ml['prospectivity'] ?? 'Warm') ?></span>
+                </td>
+                <td style="font-size:0.825rem;"><?= htmlspecialchars($ml['counselor_name'] ?? 'Unassigned') ?></td>
                 <td style="text-align:right;">
-                  <a href="<?= base_url('leads/view.php?id=' . $ml['id']) ?>" class="btn btn-secondary btn-sm">Dossier &rarr;</a>
+                  <a href="<?= base_url('leads/view.php?id=' . $ml['id']) ?>" class="btn btn-secondary btn-sm">Profile &rarr;</a>
                 </td>
               </tr>
             <?php endforeach; ?>
@@ -146,98 +137,52 @@ include __DIR__ . '/includes/header.php';
     <?php endif; ?>
   </div>
 
-  <!-- College Data Pool Matches -->
-  <?php if (can('college_data', 'view')): ?>
-    <div class="card" style="margin-bottom:1.5rem; padding:1.5rem;">
-      <h3 style="font-size:1.1rem; font-weight:700; color:var(--text-heading); margin:0 0 1rem 0;">
-        <i class="fa-solid fa-database" style="color:var(--primary); margin-right:6px;"></i> Raw College Data Pool (<?= count($matchedCollege) ?>)
-      </h3>
-      <?php if (empty($matchedCollege)): ?>
-        <p style="color:var(--text-muted); font-size:0.85rem; margin:0;">No raw college student pool records found.</p>
-      <?php else: ?>
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
+  <!-- Linked Call Data Matches -->
+  <div class="card" style="margin-bottom:1.5rem; padding:1.5rem;">
+    <h3 style="font-size:1.1rem; font-weight:800; color:var(--text-heading); margin:0 0 1rem 0;">
+      <i class="fa-solid fa-phone-volume" style="color:#0284c7; margin-right:6px;"></i> Matching Call Data Logs (<?= count($matchedCalls) ?>)
+    </h3>
+    <?php if (empty($matchedCalls)): ?>
+      <p style="color:var(--text-muted); font-size:0.85rem; margin:0;">No matching call records found.</p>
+    <?php else: ?>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Date & Time</th>
+              <th>Lead</th>
+              <th>Phone Dialed</th>
+              <th>Direction & Outcome</th>
+              <th>Agent</th>
+              <th>Call Notes</th>
+              <th style="text-align:right;">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($matchedCalls as $mc): ?>
               <tr>
-                <th>Student Name</th>
-                <th>Phone</th>
-                <th>College Name</th>
-                <th>Degree</th>
-                <th>Status</th>
-                <th style="text-align:right;">Action</th>
+                <td style="font-size:0.78rem; color:var(--text-muted);"><?= date('d M Y, h:i A', strtotime($mc['created_at'])) ?></td>
+                <td>
+                  <strong><?= htmlspecialchars($mc['full_name']) ?></strong>
+                  <div style="font-family:monospace; font-size:0.7rem; color:var(--primary);"><?= htmlspecialchars($mc['lead_code']) ?></div>
+                </td>
+                <td style="font-family:monospace; font-weight:700;"><?= htmlspecialchars($mc['phone_dialed']) ?></td>
+                <td>
+                  <span class="badge badge-secondary"><?= htmlspecialchars($mc['call_direction']) ?></span>
+                  <span class="badge <?= $mc['call_status'] === 'Connected' ? 'badge-success' : 'badge-warning' ?>"><?= htmlspecialchars($mc['call_status']) ?></span>
+                </td>
+                <td style="font-size:0.8rem;"><?= htmlspecialchars($mc['caller_name'] ?? 'Agent') ?></td>
+                <td style="font-size:0.8rem; max-width:260px;"><?= htmlspecialchars($mc['notes'] ?? '') ?></td>
+                <td style="text-align:right;">
+                  <a href="<?= base_url('leads/view.php?id=' . $mc['lead_id']) ?>" class="btn btn-secondary btn-sm">Profile &rarr;</a>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              <?php foreach ($matchedCollege as $mc): ?>
-                <tr>
-                  <td><strong><?= htmlspecialchars($mc['student_name']) ?></strong></td>
-                  <td style="font-family:monospace;"><?= htmlspecialchars($mc['phone']) ?></td>
-                  <td><?= htmlspecialchars($mc['college_name'] ?? 'N/A') ?></td>
-                  <td><?= htmlspecialchars($mc['degree'] ?? 'General') ?></td>
-                  <td>
-                    <span class="badge <?= $mc['converted_to_lead'] ? 'badge-success' : 'badge-warning' ?>">
-                      <?= $mc['converted_to_lead'] ? 'Converted' : 'Raw Pool' ?>
-                    </span>
-                  </td>
-                  <td style="text-align:right;">
-                    <?php if ($mc['converted_to_lead'] && !empty($mc['lead_id'])): ?>
-                      <a href="<?= base_url('leads/view.php?id=' . $mc['lead_id']) ?>" class="btn btn-secondary btn-sm">View Lead &rarr;</a>
-                    <?php else: ?>
-                      <a href="<?= base_url('data/college_data.php?search=' . urlencode($mc['phone'])) ?>" class="btn btn-primary btn-sm">Convert &rarr;</a>
-                    <?php endif; ?>
-                  </td>
-                </tr>
-              <?php endforeach; ?>
-            </tbody>
-          </table>
-        </div>
-      <?php endif; ?>
-    </div>
-  <?php endif; ?>
-
-  <!-- Invoices Matches -->
-  <?php if (can('invoices', 'view')): ?>
-    <div class="card" style="margin-bottom:1.5rem; padding:1.5rem;">
-      <h3 style="font-size:1.1rem; font-weight:700; color:var(--text-heading); margin:0 0 1rem 0;">
-        <i class="fa-solid fa-file-invoice-dollar" style="color:var(--primary); margin-right:6px;"></i> Invoices (<?= count($matchedInvoices) ?>)
-      </h3>
-      <?php if (empty($matchedInvoices)): ?>
-        <p style="color:var(--text-muted); font-size:0.85rem; margin:0;">No invoices match this search.</p>
-      <?php else: ?>
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Invoice #</th>
-                <th>Student Client</th>
-                <th>Issue Date</th>
-                <th>Grand Total</th>
-                <th>Balance Due</th>
-                <th>Status</th>
-                <th style="text-align:right;">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              <?php foreach ($matchedInvoices as $mi): ?>
-                <tr>
-                  <td style="font-family:monospace; font-weight:700; color:var(--primary);"><?= htmlspecialchars($mi['invoice_number']) ?></td>
-                  <td><strong><?= htmlspecialchars($mi['full_name']) ?></strong></td>
-                  <td><?= date('d M Y', strtotime($mi['issue_date'])) ?></td>
-                  <td style="font-weight:700;"><?= format_currency($mi['grand_total']) ?></td>
-                  <td style="font-weight:700; color:#b91c1c;"><?= format_currency($mi['balance_due']) ?></td>
-                  <td><span class="badge badge-primary"><?= htmlspecialchars($mi['payment_status']) ?></span></td>
-                  <td style="text-align:right;">
-                    <a href="<?= base_url('finance/view_invoice.php?id=' . $mi['id']) ?>" class="btn btn-secondary btn-sm">View &rarr;</a>
-                  </td>
-                </tr>
-              <?php endforeach; ?>
-            </tbody>
-          </table>
-        </div>
-      <?php endif; ?>
-    </div>
-  <?php endif; ?>
-
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </div>
 <?php endif; ?>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>

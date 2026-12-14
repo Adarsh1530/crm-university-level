@@ -1,7 +1,7 @@
 <?php
 /**
- * Fast Lead Registration Handler
- * Ultra-fast lead capture for phone inquiries, walk-ins, and consultation desks.
+ * Fast Lead Registration Handler - 100% Lead-Only CRM
+ * Aligned with Regional Segmentation, Business Completeness, and Phone Cross-Checking.
  */
 
 require_once __DIR__ . '/../config/database.php';
@@ -21,15 +21,19 @@ $currentUser = current_user();
 
 $fullName = trim($_POST['full_name'] ?? '');
 $rawPhone = trim($_POST['phone'] ?? '');
+$businessName = trim($_POST['business_name'] ?? '');
 $email = trim($_POST['email'] ?? '');
-$preferredCountry = trim($_POST['preferred_country'] ?? 'United Kingdom');
-$preferredCourse = trim($_POST['preferred_course'] ?? '');
-$intakeYear = !empty($_POST['intake_year']) ? (int)$_POST['intake_year'] : (int)date('Y');
-$intakeTerm = trim($_POST['intake_term'] ?? 'September');
-$priority = trim($_POST['priority'] ?? 'Moderate');
-$source = trim($_POST['source'] ?? 'Walk-in Inquiry');
+$regionNumber = trim($_POST['region_number'] ?? 'REG-01');
+$mainRegion = trim($_POST['main_region'] ?? 'Central Zone');
+$subArea = trim($_POST['sub_area'] ?? ($mainRegion === 'Central Zone' ? 'Downtown Central' : 'Regional Hub'));
+$zoneType = trim($_POST['zone_type'] ?? ($mainRegion === 'Central Zone' ? 'Center' : 'Sub-area'));
+$prospectivity = trim($_POST['prospectivity'] ?? 'Warm');
+$source = trim($_POST['source'] ?? 'Direct Inquiry');
 $notes = trim($_POST['notes'] ?? '');
 $scheduleNext = trim($_POST['next_followup_date'] ?? '');
+
+$priorityMap = ['Hot' => 'High', 'Warm' => 'Moderate', 'Cold' => 'Low'];
+$priority = $priorityMap[$prospectivity] ?? 'Moderate';
 
 // Assignment resolution
 if (is_counselor()) {
@@ -44,7 +48,7 @@ if (is_counselor()) {
 
 // Validation
 if (empty($fullName) || empty($rawPhone)) {
-    set_flash('danger', 'Candidate Full Name and Phone Number are required.');
+    set_flash('danger', 'Lead Name and Phone Number are required.');
     redirect($_SERVER['HTTP_REFERER'] ?? base_url('leads/index.php'));
 }
 
@@ -57,38 +61,43 @@ if (strlen($cleanPhone) < 10) {
 // Duplicate Phone Check
 $duplicate = check_phone_duplicate($cleanPhone);
 if ($duplicate) {
-    set_flash('warning', "Duplicate Record: A student with phone {$cleanPhone} already exists: <a href='" . base_url('leads/view.php?id=' . $duplicate['id']) . "'><strong>" . htmlspecialchars($duplicate['full_name']) . "</strong> (" . htmlspecialchars($duplicate['lead_code']) . ")</a>.");
+    set_flash('warning', "Duplicate Record: A lead with phone {$cleanPhone} already exists: <a href='" . base_url('leads/view.php?id=' . $duplicate['id']) . "'><strong>" . htmlspecialchars($duplicate['full_name']) . "</strong> (" . htmlspecialchars($duplicate['lead_code']) . ")</a>.");
     redirect(base_url('leads/view.php?id=' . $duplicate['id']));
 }
 
-// Generate Lead Code (e.g. UNI-2026-0001)
+// Generate Lead Code (e.g. LED-2026-0015)
 $currentYear = date('Y');
-$stmtCount = $pdo->query("SELECT COUNT(*) FROM leads");
+$stmtCount = $pdo->query("SELECT COALESCE(MAX(id), 0) FROM leads");
 $seq = (int)$stmtCount->fetchColumn() + 1;
-$leadCode = sprintf("UNI-%s-%04d", $currentYear, $seq);
+$leadCode = sprintf("LED-%s-%04d", $currentYear, $seq);
+
+$completeness = 60 + (!empty($email) ? 15 : 0) + (!empty($businessName) ? 15 : 0) + (!empty($notes) ? 10 : 0);
 
 try {
     $pdo->beginTransaction();
 
     $stmt = $pdo->prepare("
         INSERT INTO leads (
-            lead_code, full_name, email, phone,
-            preferred_country, preferred_course, intake_year, intake_term,
-            priority, source, stage, secondary_status,
+            lead_code, full_name, business_name, email, phone, mobile_number, phone_normalized,
+            region_number, main_region, sub_area, zone_type,
+            prospectivity, priority, active_status, source, stage, secondary_status,
+            record_completeness, is_phone_verified,
             branch_id, assigned_counselor_id, assigned_at,
             notes, created_by, created_at
         ) VALUES (
+            ?, ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?,
-            ?, ?, ?, ?,
-            ?, ?, 'ENQUIRY', 'Active',
+            ?, ?, 'New Lead', ?, 'ENQUIRY', 'Active',
+            ?, 0,
             ?, ?, NOW(),
             ?, ?, NOW()
         )
     ");
     $stmt->execute([
-        $leadCode, $fullName, $email, $cleanPhone,
-        $preferredCountry, $preferredCourse, $intakeYear, $intakeTerm,
-        $priority, $source,
+        $leadCode, $fullName, $businessName ?: null, $email, $cleanPhone, $cleanPhone, $cleanPhone,
+        $regionNumber, $mainRegion, $subArea, $zoneType,
+        $prospectivity, $priority, $source,
+        $completeness,
         $branchId, $counselorId,
         $notes, $currentUser['id']
     ]);
@@ -105,18 +114,17 @@ try {
         ");
         $insTask->execute([
             $leadId, $counselorId, $scheduleNext,
-            $notes ? "Initial discussion: {$notes}" : "First counseling call scheduled"
+            $notes ? "Initial discussion: {$notes}" : "First follow-up call scheduled"
         ]);
 
         $pdo->prepare("UPDATE leads SET next_followup_date = ? WHERE id = ?")->execute([$scheduleNext, $leadId]);
     }
 
-    // Log Activity
-    log_activity($currentUser['id'], $leadId, 'Lead Created', "Quick registered student inquiry: {$fullName} ({$leadCode}) for {$preferredCountry}.");
+    log_activity($currentUser['id'], $leadId, 'Lead Created', "Quick registered lead: {$fullName} ({$leadCode}) in {$regionNumber} ({$mainRegion}).");
 
     $pdo->commit();
 
-    set_flash('success', "Student lead <strong>" . htmlspecialchars($fullName) . "</strong> ({$leadCode}) successfully captured and registered!");
+    set_flash('success', "Lead <strong>" . htmlspecialchars($fullName) . "</strong> ({$leadCode}) successfully captured!");
     redirect(base_url("leads/view.php?id={$leadId}"));
 
 } catch (Exception $e) {
