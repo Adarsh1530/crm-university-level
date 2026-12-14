@@ -18,7 +18,7 @@ function sync_institutional_data(PDO $pdo) {
     } catch (Exception $delEx) {}
 
     // Check if synced already in this session
-    if (!empty($_SESSION['crm_core_synced_v8'])) {
+    if (!empty($_SESSION['crm_core_synced_v9'])) {
         return;
     }
 
@@ -255,8 +255,36 @@ function sync_institutional_data(PDO $pdo) {
             ON DUPLICATE KEY UPDATE source_campaign = VALUES(source_campaign), source = VALUES(source)
         ");
 
+        // 8. Align Interaction Titles to 100% Lead-Only Lifecycle Stages
+        try {
+            $leadTitles = [
+                [1, 'New / First Follow-Up Call', 1, 'Initial touchpoint immediately following lead generation or social media ingestion.', 1],
+                [2, 'Scheduled Follow-Up Callback', 3, 'Planned follow-up conversation with specific date and reminder alarm.', 2],
+                [3, 'Pending Backlog Clearance Call', 2, 'Overdue backlog follow-up to ensure no unaddressed leads stay stagnant.', 3],
+                [4, 'Phone Verification & Data Check', 3, 'Cross-checking contact numbers digit-by-digit aloud and confirming business records.', 4],
+                [5, 'Counselor Escalation Review', 5, 'Routing qualified Hot/Warm prospects to designated counselors following procedure.', 5],
+                [6, 'Long-Cycle Nurturing Check-In', 30, 'Periodic check-in for prolonged prospect cycles spanning weeks or months.', 6],
+                [7, 'Need to Archive', 1, 'Lead marked for repository archival.', 7]
+            ];
+            $stmtTitle = $pdo->prepare("
+                INSERT INTO interaction_titles (id, title, max_duration_days, description, status, sort_order)
+                VALUES (?, ?, ?, ?, 'Active', ?)
+                ON DUPLICATE KEY UPDATE
+                    title = VALUES(title),
+                    max_duration_days = VALUES(max_duration_days),
+                    description = VALUES(description),
+                    status = 'Active',
+                    sort_order = VALUES(sort_order)
+            ");
+            foreach ($leadTitles as $lt) {
+                $stmtTitle->execute($lt);
+            }
+            $pdo->exec("UPDATE followups SET interaction_title_id = 1 WHERE interaction_title_id > 7");
+            $pdo->exec("DELETE FROM interaction_titles WHERE id > 7");
+        } catch (Exception $eTitle) {}
+
         // Mark session as synced
-        $_SESSION['crm_core_synced_v6'] = true;
+        $_SESSION['crm_core_synced_v9'] = true;
     } catch (Exception $e) {
         error_log('CRM DB Sync Error: ' . $e->getMessage());
     }
